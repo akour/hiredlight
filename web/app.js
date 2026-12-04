@@ -59,7 +59,7 @@ function renderAccess(sub) {
   else text = "Subscribe to start getting matches.";
   $("access").textContent = text + " New jobs are collected every morning.";
   $("billingBox").innerHTML = `<h2>Plan</h2><p class="muted">${esc(pricingLines(settings).join(". "))}.</p>
-    <div class="row">${sub?.lemon_squeezy_subscription_id ? `<button type="button" id="portal">Manage billing</button>` : `<button type="button" class="acc" id="checkout">Upgrade, ${money(settings.price_monthly_usd)}/month</button>`}</div><p class="msg" id="billMsg"></p>`;
+    <div class="row">${sub?.provider_customer_id ? `<button type="button" id="portal">Manage billing</button>` : `<button type="button" class="acc" id="checkout">Upgrade, ${money(settings.price_monthly_usd)}/month</button>`}</div><p class="msg" id="billMsg"></p>`;
   const go = a => billing(a).catch(e => $("billMsg").textContent = e.message);
   $("checkout")?.addEventListener("click", () => go("checkout"));
   $("portal")?.addEventListener("click", () => go("portal"));

@@ -35,17 +35,18 @@ Open `/admin.html`. The first time, it asks you to scan a QR code with an authen
 
 ### 5. Turn on the daily engine (GitHub Actions)
 Repo Settings → Secrets and variables → Actions:
-- Secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (Project Settings → API → service_role, keep it secret), `RESEND_API_KEY`, `EMAIL_FROM` (e.g. `Hiredlight <jobs@your-sorted-domain>`, the domain must be verified in Resend), `UNSUBSCRIBE_SECRET` (any long random text).
+- Secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (Project Settings → API → service_role, keep it secret), `RESEND_API_KEY`, `EMAIL_FROM` = `Hiredlight <hired@sort3d.space>` (sort3d.space is verified in Resend), `UNSUBSCRIBE_SECRET` (any long random text).
 - Variables: `SITE_URL` = `https://hiredlight.<your Sorted domain>`.
 Then Actions → Hiredlight engine → Run workflow, tick "Collect jobs now". The admin dashboard shows the result.
 
-### 6. Billing (Lemon Squeezy, when you want to charge)
-1. In your Lemon Squeezy store create a product "Hiredlight" with one monthly subscription variant (any price: the app sends the admin-set price as a custom price).
-2. Deploy the functions (Supabase CLI): `supabase functions deploy billing --no-verify-jwt` and `supabase functions deploy unsubscribe --no-verify-jwt`.
-3. Function secrets: `SITE_URL`, `SUPABASE_ANON_KEY`, `LEMON_SQUEEZY_API_KEY`, `LEMON_SQUEEZY_STORE_ID`, `LEMON_SQUEEZY_VARIANT_ID`, `LEMON_SQUEEZY_WEBHOOK_SECRET`, `LEMON_SQUEEZY_TEST_MODE=true` (until tested), `UNSUBSCRIBE_SECRET` (same as GitHub).
-4. Lemon Squeezy webhook: `https://<project>.supabase.co/functions/v1/billing/webhook`, all `subscription_*` events, same signing secret.
-
-Until billing is set up, trials and the free tier still work: they're handled by the app itself.
+### 6. Billing (Paddle, when you want to charge)
+Paddle is the merchant of record: it charges cards worldwide, handles sales tax and VAT, and pays you out. It works for sellers based in Jordan.
+1. Sign up at paddle.com (start with the **sandbox** at sandbox-vendors.paddle.com to test). Live selling needs Paddle's account verification.
+2. Catalog → Products → New product "Hiredlight" (tax category: Standard digital goods). Copy its product ID (`pro_...`). No price needed: the app sends the admin-set price.
+3. Checkout → Checkout settings → Default payment link: `https://hiredlight.sort3d.space/checkout.html`. Add `hiredlight.sort3d.space` under approved domains.
+4. Developer tools → Authentication: create an API key (secret) and a client-side token (public). Put the client-side token in `web/config.js` as `PADDLE_CLIENT_TOKEN`.
+5. Developer tools → Notifications: new destination `https://krkcaeagjtznkdanqvyd.supabase.co/functions/v1/billing/webhook`, events `subscription.*`. Copy its secret key.
+6. Deploy the Supabase functions `billing` and `unsubscribe` (JWT verification off for both) and set their secrets: `SITE_URL`, `SUPABASE_ANON_KEY`, `PADDLE_API_KEY`, `PADDLE_PRODUCT_ID`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_ENV` (`sandbox`, later `production`), `UNSUBSCRIBE_SECRET` (same as GitHub).
 
 ## Launch checks
 - [ ] Sign up, confirm email, set picks for the three test roles (ML Engineer, AI Product Manager, AI Marketing / Growth Manager).
@@ -53,5 +54,5 @@ Until billing is set up, trials and the free tier still work: they're handled by
 - [ ] Matches appear on the site; an email arrives at the chosen hour with at most the email cap and a "see all" link.
 - [ ] Unsubscribe link works; "Not relevant" hides a job.
 - [ ] Change a setting in the admin, see it on the pricing page, revert it from the change log.
-- [ ] Lemon Squeezy checkout in test mode, then cancel from the billing portal.
+- [ ] Paddle sandbox checkout with a test card, then cancel from the billing portal.
 - [ ] Check the "Hired" name for trademark conflicts before the public launch.

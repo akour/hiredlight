@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hiredlight checkout</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="wrap">
+  <header><a class="logo" href="./"><i></i>Hiredlight</a></header>
+  <h1 id="t">Opening secure checkout…</h1>
+  <p class="sub" id="p">Payments are handled by Paddle. If nothing opens, <a href="app.html">go back to your account</a> and try again.</p>
+</div>
+<!-- Paddle's "default payment link" page: Paddle.js opens the checkout for the ?_ptxn= transaction in the URL. -->
+<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+<script src="config.js"></script>
+<script>
+{
+  const cfg = window.HIREDLIGHT || {};
+  if (!cfg.PADDLE_CLIENT_TOKEN || !window.Paddle) {
+    document.getElementById("t").textContent = "Checkout isn't set up yet";
+  } else {
+    if (cfg.PADDLE_ENV !== "production") Paddle.Environment.set("sandbox");
+    Paddle.Initialize({
+      token: cfg.PADDLE_CLIENT_TOKEN,
+      checkout: { settings: { displayMode: "overlay", theme: "light", successUrl: location.origin + "/app.html?checkout=success" } },
+      eventCallback: e => { if (e.name === "checkout.closed") location.href = "app.html"; }
+    });
+  }
+}
+</script>
+</body></html>

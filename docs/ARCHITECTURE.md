@@ -11,13 +11,13 @@ Approved spec: "Hiredlight MVP Spec" (Claude Docs, approved 4 Dec 2026). Rules: 
 | Accounts, data, resumes | Supabase (Postgres + Auth + Storage) | Already used by Habibi Jobs; row-level security keeps each user's data private | 500 MB DB, 1 GB files, 50k monthly users |
 | Daily engine | Node 22 scripts in `engine/`, run hourly by GitHub Actions | Same as Habibi Jobs, proven | 2,000 min/month on private repos (enough), unlimited on public |
 | Email | Resend | Already used by Habibi Jobs | 3,000/month, 100/day (engine stops at the `email_daily_limit` setting) |
-| Billing | Lemon Squeezy, via `supabase/functions/billing` | Already set up for Habibi Jobs; handles global tax | No monthly fee, a cut per sale |
+| Billing | Paddle Billing, via `supabase/functions/billing` | Merchant of record (global tax handled), works for sellers in Jordan; price and trial sent from admin settings | No monthly fee, a cut per sale |
 | Admin 2FA | Supabase MFA (TOTP) | Built in | Free |
 
 ## Data model (`supabase/schema.sql`)
 
 - `profiles`: one per user: picks (titles, locations, remote_only, seniority, include/exclude words), alert channel, email hour, timezone, resume.
-- `subscriptions`: Lemon Squeezy status, or an admin-granted trial.
+- `subscriptions`: Paddle subscription status, or an admin-granted trial.
 - `companies`: every source the engine checks, with its last result (shown in the admin).
 - `jobs`: shared catalog of open jobs, `first_seen` for freshness, `open=false` when a working source stops listing it.
 - `matches`: job per user with score and reason; `emailed_at` makes sure nothing is sent twice.
@@ -33,7 +33,7 @@ Approved spec: "Hiredlight MVP Spec" (Claude Docs, approved 4 Dec 2026). Rules: 
 
 ## What changed from Habibi Jobs
 
-Kept: daily Action, Supabase, Resend, Lemon Squeezy, job-board fetchers (with their tests).
+Kept: daily Action, Supabase, Resend, job-board fetchers (with their tests). Billing moved from Lemon Squeezy to Paddle.
 Changed: ASO-only role aliases → admin-editable synonyms; founder's search file → each user's picks; jobs JSON in git → database; LinkedIn scraping → dropped; 68 gaming/tech companies → editable company list in the admin, seeded with those plus AI labs.
 
 ## Known limits (v1)

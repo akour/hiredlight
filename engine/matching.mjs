@@ -87,7 +87,7 @@ export function scoreJob(job, picks, settings, now = new Date()) {
 
 /** Who gets what: paid, app trial, free tier or nothing. */
 export function entitlement(profile, subscription, settings, now = new Date()) {
-  if (subscription && ["active", "on_trial"].includes(subscription.status)) return { level: "full" };
+  if (subscription && ["active", "on_trial", "past_due"].includes(subscription.status)) return { level: "full" };
   const trialDays = Number(settings.trial_days ?? 0);
   if (settings.trial_enabled && !settings.trial_card_required && trialDays > 0) {
     const ends = new Date(new Date(profile.created_at).getTime() + trialDays * 86400000);

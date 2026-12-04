@@ -26,8 +26,8 @@ create table if not exists public.profiles (
 
 create table if not exists public.subscriptions (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  lemon_squeezy_customer_id text unique,
-  lemon_squeezy_subscription_id text unique,
+  provider_customer_id text unique,
+  provider_subscription_id text unique,
   status text not null default 'none',
   current_period_end timestamptz,
   trial_ends_at timestamptz,

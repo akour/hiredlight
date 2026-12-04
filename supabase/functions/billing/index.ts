@@ -1,8 +1,12 @@
-// Billing via Lemon Squeezy (free to start: they take a fee per sale, no monthly cost).
-// Routes: POST /billing/checkout (signed-in user), POST /billing/portal (signed-in user), POST /billing/webhook (Lemon Squeezy).
-// Price comes from the admin setting price_monthly_usd (sent as custom_price), so the dashboard controls it.
+// Billing via Paddle Billing (merchant of record: handles global sales tax; works for sellers in Jordan).
+// Routes: POST /billing/checkout (signed-in user) -> { url } to Paddle checkout
+//         POST /billing/portal   (signed-in user) -> { url } to Paddle's customer portal
+//         POST /billing/webhook  (Paddle notifications) -> keeps public.subscriptions in sync
+// Price, trial length and "card needed for trial" all come from the admin settings,
+// sent to Paddle as a non-catalog price on one Paddle product.
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
+const PADDLE_API = Deno.env.get("PADDLE_ENV") === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
 const cors = { "access-control-allow-origin": SITE_URL || "*", "access-control-allow-headers": "authorization, content-type, apikey", "access-control-allow-methods": "POST, OPTIONS" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...cors, "content-type": "application/json" } });
 
@@ -18,9 +22,9 @@ async function db(path: string, init: RequestInit = {}) {
   if (!r.ok) throw new Error(`db ${r.status}: ${await r.text()}`);
   const t = await r.text(); return t ? JSON.parse(t) : null;
 }
-async function lemon(path: string, init: RequestInit = {}) {
-  const r = await fetch(`https://api.lemonsqueezy.com/v1/${path}`, { ...init, headers: { accept: "application/vnd.api+json", "content-type": "application/vnd.api+json", authorization: `Bearer ${Deno.env.get("LEMON_SQUEEZY_API_KEY")}` } });
-  if (!r.ok) throw new Error(`lemon ${r.status}: ${await r.text()}`);
+async function paddle(path: string, init: RequestInit = {}) {
+  const r = await fetch(`${PADDLE_API}/${path}`, { ...init, headers: { "content-type": "application/json", authorization: `Bearer ${Deno.env.get("PADDLE_API_KEY")}` } });
+  if (!r.ok) throw new Error(`paddle ${r.status}: ${await r.text()}`);
   return r.json();
 }
 async function currentUser(req: Request) {
@@ -33,25 +37,33 @@ async function hmacHex(secret: string, body: string) {
 }
 function safeEqual(a: string, b: string) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 
+// Paddle-Signature: "ts=1671552777;h1=abc..." signed over `${ts}:${rawBody}`.
+async function verifyPaddle(header: string, body: string, secret: string) {
+  const parts = Object.fromEntries(header.split(";").map(p => p.split("=") as [string, string]));
+  if (!parts.ts || !parts.h1 || Math.abs(Date.now() / 1000 - Number(parts.ts)) > 300) return false;
+  return safeEqual(await hmacHex(secret, `${parts.ts}:${body}`), parts.h1);
+}
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   const route = new URL(req.url).pathname.replace(/^.*\/billing/, "");
   try {
     if (route === "/webhook") {
       const body = await req.text();
-      const secret = Deno.env.get("LEMON_SQUEEZY_WEBHOOK_SECRET") ?? "";
-      if (!secret || !safeEqual(await hmacHex(secret, body), (req.headers.get("x-signature") ?? "").toLowerCase())) return json({ error: "bad signature" }, 401);
-      const payload = JSON.parse(body);
-      if (payload?.data?.type !== "subscriptions") return json({ received: true });
-      const a = payload.data.attributes ?? {};
-      const subId = String(payload.data.id ?? "");
-      let userId = payload?.meta?.custom_data?.user_id ? String(payload.meta.custom_data.user_id) : "";
-      if (!userId) userId = (await db(`subscriptions?lemon_squeezy_subscription_id=eq.${encodeURIComponent(subId)}&select=user_id`))?.[0]?.user_id ?? "";
+      const secret = Deno.env.get("PADDLE_WEBHOOK_SECRET") ?? "";
+      if (!secret || !(await verifyPaddle(req.headers.get("paddle-signature") ?? "", body, secret))) return json({ error: "bad signature" }, 401);
+      const event = JSON.parse(body);
+      if (!String(event.event_type ?? "").startsWith("subscription.")) return json({ received: true });
+      const s = event.data ?? {};
+      let userId = s.custom_data?.user_id ? String(s.custom_data.user_id) : "";
+      if (!userId) userId = (await db(`subscriptions?provider_subscription_id=eq.${encodeURIComponent(s.id)}&select=user_id`))?.[0]?.user_id ?? "";
       if (!userId) return json({ error: "unlinked subscription" }, 422);
+      const status = s.status === "trialing" ? "on_trial" : s.status === "canceled" ? "cancelled" : s.status; // active, past_due, paused
       await db("subscriptions?on_conflict=user_id", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify({
-        user_id: userId, lemon_squeezy_customer_id: a.customer_id ? String(a.customer_id) : null, lemon_squeezy_subscription_id: subId,
-        status: a.status ?? "none", current_period_end: a.renews_at ?? a.ends_at ?? null, trial_ends_at: a.trial_ends_at ?? null,
-        test_mode: Boolean(a.test_mode), updated_at: new Date().toISOString() }) });
+        user_id: userId, provider_customer_id: s.customer_id ?? null, provider_subscription_id: s.id, status,
+        current_period_end: s.current_billing_period?.ends_at ?? s.next_billed_at ?? null,
+        trial_ends_at: s.status === "trialing" ? (s.current_billing_period?.ends_at ?? null) : null,
+        test_mode: PADDLE_API.includes("sandbox"), updated_at: new Date().toISOString() }) });
       return json({ received: true });
     }
 
@@ -60,23 +72,26 @@ Deno.serve(async req => {
 
     if (route === "/checkout") {
       const s = Object.fromEntries((await db("settings?select=key,value")).map((r: { key: string; value: unknown }) => [r.key, r.value]));
-      const cents = Math.round(Number(s.price_monthly_usd ?? 9) * 100);
-      const checkout = await lemon("checkouts", { method: "POST", body: JSON.stringify({ data: { type: "checkouts",
-        attributes: {
-          custom_price: cents,
-          product_options: { redirect_url: `${SITE_URL}/app.html?checkout=success`, receipt_button_text: "Open Hiredlight", receipt_link_url: `${SITE_URL}/app.html` },
-          checkout_options: { skip_trial: !(s.trial_enabled && s.trial_card_required) },
-          checkout_data: { email: user.email, custom: { user_id: user.id } },
-          test_mode: Deno.env.get("LEMON_SQUEEZY_TEST_MODE") === "true" },
-        relationships: { store: { data: { type: "stores", id: Deno.env.get("LEMON_SQUEEZY_STORE_ID") } }, variant: { data: { type: "variants", id: Deno.env.get("LEMON_SQUEEZY_VARIANT_ID") } } } } }) });
-      return json({ url: checkout.data.attributes.url });
+      const cents = String(Math.round(Number(s.price_monthly_usd ?? 9) * 100));
+      const trial = s.trial_enabled && s.trial_card_required && Number(s.trial_days) > 0 ? { interval: "day", frequency: Number(s.trial_days) } : null;
+      const txn = await paddle("transactions", { method: "POST", body: JSON.stringify({
+        items: [{ quantity: 1, price: {
+          product_id: Deno.env.get("PADDLE_PRODUCT_ID"), description: "Hiredlight monthly", name: "Hiredlight",
+          unit_price: { amount: cents, currency_code: "USD" }, billing_cycle: { interval: "month", frequency: 1 },
+          ...(trial ? { trial_period: trial } : {}) } }],
+        customer: undefined,
+        custom_data: { user_id: user.id, email: user.email },
+        checkout: { url: `${SITE_URL}/checkout.html` } }) });
+      const url = txn?.data?.checkout?.url;
+      if (!url) return json({ error: "Checkout is not configured in Paddle yet." }, 503);
+      return json({ url });
     }
 
     if (route === "/portal") {
-      const subId = (await db(`subscriptions?user_id=eq.${user.id}&select=lemon_squeezy_subscription_id`))?.[0]?.lemon_squeezy_subscription_id;
-      if (!subId) return json({ error: "No billing account yet." }, 404);
-      const sub = await lemon(`subscriptions/${encodeURIComponent(subId)}`);
-      return json({ url: sub?.data?.attributes?.urls?.customer_portal });
+      const customerId = (await db(`subscriptions?user_id=eq.${user.id}&select=provider_customer_id`))?.[0]?.provider_customer_id;
+      if (!customerId) return json({ error: "No billing account yet." }, 404);
+      const session = await paddle(`customers/${encodeURIComponent(customerId)}/portal-sessions`, { method: "POST", body: "{}" });
+      return json({ url: session?.data?.urls?.general?.overview });
     }
     return json({ error: "not found" }, 404);
   } catch (e) {
