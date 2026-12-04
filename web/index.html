@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hiredlight: daily job matches for any job</title>
+<meta name="description" content="Pick exactly the jobs you want. Every day Hiredlight checks company career sites and sends you only the new openings that match.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header><a class="logo" href="./"><i></i>Hiredlight</a><nav><a class="btn" href="app.html">Sign in</a><a class="btn primary" href="app.html#signup">Start free</a></nav></header>
+  <h1>Pick the jobs you want.<br>We check every day.</h1>
+  <p class="sub">Tell Hiredlight the exact roles, places and seniority you're after. Each morning it checks company career sites and sends you only the new openings that match, by email, on the site, or both. Any job, anywhere.</p>
+  <div class="grid">
+    <div class="price" id="price"><span class="muted">Loading price…</span></div>
+    <div class="stack">
+      <div class="panel"><h2>How it works</h2>
+        <ol style="margin:0;padding-left:20px">
+          <li>Pick titles, locations or remote, seniority, and words to include or avoid.</li>
+          <li>Every day we read career pages and job boards straight from employers. No stale reposts.</li>
+          <li>Simple rules score each opening against your picks and explain why it matched.</li>
+          <li>Save jobs and track every application, all the way to hired.</li>
+        </ol></div>
+      <div class="panel"><h2>Straight from employers</h2><p class="muted" style="margin:0">Jobs come from employers' own career sites and their hiring systems (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday), so links go to the real posting.</p></div>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(async () => {
+  const s = Object.assign({ trial_enabled: true, trial_days: 7, trial_card_required: false, free_tier_enabled: true, free_tier_daily_matches: 3, price_monthly_usd: 9 }, await loadSettings());
+  $("price").innerHTML = `<span class="muted">Simple pricing</span><div><b>${money(s.price_monthly_usd)}</b> / month</div>
+    <ul style="padding-left:18px">${pricingLines(s).map(l => `<li>${esc(l)}</li>`).join("")}</ul>
+    <a class="btn acc" href="app.html#signup">${s.trial_enabled ? "Start your free trial" : s.free_tier_enabled ? "Start free" : "Get started"}</a>`;
+})();
+</script>
+</body>
+</html>

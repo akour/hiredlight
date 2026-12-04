@@ -1,0 +1,121 @@
+// Hiredlight daily engine. Runs hourly from GitHub Actions (free).
+//  1. Once a day: collect jobs from every active company source, mark vanished jobs closed.
+//  2. Every run: match open jobs to every person's picks (rule-based, no AI).
+//  3. Every run: email people whose chosen local hour is now, top N matches, rest on the website.
+import { createHmac } from "node:crypto";
+import { discoverCompanyJobs } from "./sources.mjs";
+import { scoreJob, detectMode, entitlement, parseSynonyms } from "./matching.mjs";
+import { db, upsert, allRows, loadSettings, configured } from "./db.mjs";
+
+const { RESEND_API_KEY, EMAIL_FROM = "Hiredlight <jobs@example.com>", SITE_URL = "http://localhost:8080", UNSUBSCRIBE_SECRET = "", FORCE_REFRESH } = process.env;
+const now = new Date();
+const today = now.toISOString().slice(0, 10);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+if (!configured()) {
+  console.log("Supabase secrets missing: nothing to do. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+  process.exit(0);
+}
+
+const settings = await loadSettings();
+const report = { refreshed: false };
+
+// ---------- 1. Collect jobs (once a day) ----------
+const lastRefresh = (await db("runs?kind=eq.refresh&select=started_at&order=id.desc&limit=1"))[0];
+if (FORCE_REFRESH === "true" || !lastRefresh || lastRefresh.started_at.slice(0, 10) !== today) {
+  const run = (await db("runs", { method: "POST", headers: { prefer: "return=representation" }, body: JSON.stringify({ kind: "refresh" }) }))[0];
+  const enabled = settings.sources_enabled || {};
+  const companies = (await db("companies?active=eq.true&select=id,name,source_type,source_url"))
+    .filter(c => enabled[c.source_type] !== false)
+    .map(c => ({ id: c.id, name: c.name, sourceType: c.source_type, sourceUrl: c.source_url }));
+  const { jobs, metrics } = await discoverCompanyJobs(companies);
+
+  const stamp = now.toISOString();
+  await upsert("jobs", jobs.map(j => ({
+    url: j.url, title: j.title.slice(0, 300), company: j.company, location: j.location.slice(0, 300),
+    mode: detectMode(j), source_type: j.sourceType, content: (j.content || "").slice(0, 4000), last_seen: stamp, open: true
+  })), "url");
+
+  // A job that a working source no longer lists has closed.
+  const okCompanies = metrics.results.filter(r => r.ok).map(r => r.company);
+  for (const name of okCompanies) {
+    await db(`jobs?company=eq.${encodeURIComponent(name)}&open=eq.true&last_seen=lt.${encodeURIComponent(stamp)}`, {
+      method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ open: false })
+    });
+  }
+  for (const r of metrics.results) {
+    const c = companies.find(x => x.name === r.company);
+    if (c) await db(`companies?id=eq.${c.id}`, { method: "PATCH", headers: { prefer: "return=minimal" },
+      body: JSON.stringify({ last_run_at: stamp, last_ok: r.ok, last_jobs: r.jobs, last_error: r.error || null }) });
+  }
+  Object.assign(report, { refreshed: true, companies: metrics.companiesScanned, sources_ok: metrics.sourcesSucceeded, jobs_found: metrics.jobsDiscovered });
+  await db(`runs?id=eq.${run.id}`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ finished_at: new Date().toISOString(), report }) });
+  console.log("Refresh:", report);
+}
+
+// ---------- 2. Match everyone ----------
+const scoring = { min_score: settings.min_score, freshness_days: settings.freshness_days, synonyms: parseSynonyms(settings.synonyms) };
+const since = new Date(now.getTime() - Number(settings.freshness_days ?? 30) * 86400000).toISOString();
+const openJobs = await allRows(`jobs?open=eq.true&first_seen=gte.${encodeURIComponent(since)}&select=url,title,company,location,mode,content,first_seen`);
+const profiles = await allRows("profiles?select=*");
+const subs = Object.fromEntries((await allRows("subscriptions?select=user_id,status,trial_ends_at")).map(s => [s.user_id, s]));
+const hidden = new Set((await allRows("tracking?status=eq.not_relevant&select=user_id,job_url")).map(t => `${t.user_id}|${t.job_url}`));
+
+let matched = 0;
+const fresh = {};
+for (const p of profiles) {
+  const sub = subs[p.user_id];
+  const access = entitlement(p, sub && (sub.status !== "on_trial" || !sub.trial_ends_at || new Date(sub.trial_ends_at) > now) ? sub : null, settings, now);
+  if (access.level === "none" || !p.titles?.length) continue;
+  // Free users get their small daily batch once, on the day's collection run.
+  if (access.level === "free" && !report.refreshed) { fresh[p.user_id] = access; continue; }
+  let rows = [];
+  for (const job of openJobs) {
+    if (hidden.has(`${p.user_id}|${job.url}`)) continue;
+    const m = scoreJob(job, p, scoring, now);
+    if (m) rows.push({ user_id: p.user_id, job_url: job.url, score: m.score, why: m.why });
+  }
+  rows.sort((a, b) => b.score - a.score);
+  if (access.level === "free") rows = rows.slice(0, access.cap);
+  if (rows.length) await db("matches?on_conflict=user_id,job_url", { method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify(rows) });
+  matched += rows.length;
+  fresh[p.user_id] = access;
+}
+report.matches_checked = matched;
+
+// ---------- 3. Email people whose hour it is ----------
+const localHour = tz => { try { return Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(now)); } catch { return now.getUTCHours(); } };
+const sentToday = (await db(`matches?emailed_at=gte.${today}T00:00:00Z&select=user_id`)).map(r => r.user_id);
+let budget = Number(settings.email_daily_limit ?? 95) - new Set(sentToday).size;
+let emailed = 0;
+const cap = Number(settings.email_job_cap ?? 10);
+const sign = id => createHmac("sha256", UNSUBSCRIBE_SECRET).update(id).digest("hex");
+
+for (const p of profiles) {
+  if (!RESEND_API_KEY || budget <= 0) break;
+  if (!fresh[p.user_id] || p.emails_paused || p.alert_channel === "web") continue;
+  if (localHour(p.timezone) !== p.email_hour || sentToday.includes(p.user_id)) continue;
+  const pending = await db(`matches?user_id=eq.${p.user_id}&emailed_at=is.null&select=job_url,score,why,jobs(title,company,location)&order=score.desc`);
+  if (!pending.length) continue; // nothing new today: send nothing
+  const top = pending.slice(0, cap), more = pending.length - top.length;
+  const first = (p.name || "").split(" ")[0] || "there";
+  const unsub = `${SITE_URL.replace(/\/$/, "")}/unsubscribe.html?u=${p.user_id}&t=${sign(p.user_id)}`;
+  const html = `<!doctype html><html><body style="margin:0;background:#e9eaec;font-family:Arial,sans-serif;color:#111214"><div style="max-width:620px;margin:auto;padding:24px 16px">
+<div style="background:#111214;color:#fff;border-radius:12px;padding:22px"><div style="font-size:24px;font-weight:700">${pending.length} new match${pending.length === 1 ? "" : "es"}, ${esc(first)}</div><div>Checked company career sites against your picks.</div></div>
+${top.map(m => `<div style="background:#fff;border-radius:10px;padding:14px 16px;margin-top:10px"><a href="${esc(m.job_url)}" style="color:#111214;font-weight:700;text-decoration:none;font-size:16px">${esc(m.jobs?.title)}</a><div style="font-size:14px;color:#5b5f66">${esc(m.jobs?.company)} · ${esc(m.jobs?.location)} · ${m.score}% match</div><div style="font-size:13px;color:#5b5f66">${esc(m.why)}</div></div>`).join("")}
+${more > 0 ? `<div style="background:#fff4ee;border-radius:10px;padding:14px 16px;margin-top:10px">+${more} more today. <a href="${esc(SITE_URL)}/app.html" style="color:#c23c00;font-weight:700">See them all on Hiredlight</a></div>` : ""}
+<p style="font-size:13px;color:#5b5f66">Not right? <a href="${esc(SITE_URL)}/app.html" style="color:#111214">Edit your picks or mark jobs not relevant</a> · <a href="${esc(unsub)}" style="color:#111214">Unsubscribe in one click</a></p></div></body></html>`;
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { authorization: `Bearer ${RESEND_API_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({ from: EMAIL_FROM, to: [p.email], subject: `${pending.length} new job match${pending.length === 1 ? "" : "es"} for you`, html,
+      headers: { "List-Unsubscribe": `<${process.env.SUPABASE_URL}/functions/v1/unsubscribe?u=${p.user_id}&t=${sign(p.user_id)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } })
+  });
+  if (!res.ok) { console.warn(`Email failed for ${p.user_id}: ${res.status} ${await res.text()}`); continue; }
+  await db(`matches?user_id=eq.${p.user_id}&emailed_at=is.null`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ emailed_at: now.toISOString() }) });
+  budget -= 1; emailed += 1;
+}
+report.emails_sent = emailed;
+if (!RESEND_API_KEY) report.note = "RESEND_API_KEY missing: emails skipped";
+await db("runs", { method: "POST", headers: { prefer: "return=minimal" }, body: JSON.stringify({ kind: "hourly", finished_at: new Date().toISOString(), report }) });
+console.log("Done:", report);

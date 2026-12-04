@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hiredlight Admin</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header><a class="logo" href="./"><i></i>Hiredlight admin</a><nav><a class="btn" href="app.html">Job seeker view</a></nav></header>
+  <main id="main"><p class="muted">Loading…</p></main>
+
+  <section id="mfa" hidden>
+    <h1>Two-factor login</h1>
+    <div class="panel" style="max-width:460px">
+      <p class="muted" id="mfaText"></p>
+      <div id="qr"></div>
+      <form id="mfaForm"><label for="code">6-digit code from your authenticator app</label><input type="text" id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+        <div class="row" style="margin-top:12px"><button class="primary">Verify</button></div><p class="msg" id="mfaMsg"></p></form>
+    </div>
+  </section>
+
+  <section id="dash" hidden>
+    <h1>Admin dashboard</h1>
+    <p class="sub">Every business decision is a setting here. Changes apply to the site at once and to emails from the next hourly run, and every change is logged.</p>
+    <div class="tiles" id="tiles"></div>
+    <p class="muted" id="lastRun"></p>
+    <div class="grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);margin-top:16px">
+      <div class="panel"><h2>Settings</h2><form id="settings" autocomplete="off"></form><p class="msg" id="setMsg"></p></div>
+      <div class="stack">
+        <div class="panel"><h2>Change log</h2><div class="scroll"><table><tbody id="log"></tbody></table></div></div>
+        <div class="panel"><h2>Users</h2>
+          <form id="userForm" class="row"><input type="text" id="userQ" placeholder="Search by email" style="flex:1"><button>Search</button></form>
+          <div class="scroll" style="margin-top:10px"><table><tbody id="users"></tbody></table></div><p class="msg" id="userMsg"></p></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:16px"><h2>Companies we check</h2>
+      <form id="coForm" class="row" style="margin-bottom:10px">
+        <input type="text" id="coName" placeholder="Company name" style="flex:1 1 160px" required>
+        <select id="coType" style="width:auto"><option>greenhouse</option><option>lever</option><option>ashby</option><option>workable</option><option>smartrecruiters</option><option>workday</option><option value="custom">career page</option></select>
+        <input type="text" id="coUrl" placeholder="Job board or careers page URL" style="flex:2 1 240px" required>
+        <button class="primary">Add</button></form>
+      <div class="scroll"><table><thead><tr><th>Company</th><th>Source</th><th>Last check</th><th>Jobs</th><th>On</th></tr></thead><tbody id="companies"></tbody></table></div></div>
+  </section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

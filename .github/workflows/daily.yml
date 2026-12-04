@@ -1,0 +1,48 @@
+name: Hiredlight engine
+
+# Hourly: collects jobs once a day, matches everyone, and emails people at their chosen local hour.
+on:
+  schedule:
+    - cron: "5 * * * *"
+  workflow_dispatch:
+    inputs:
+      force_refresh:
+        description: "Collect jobs now even if already done today"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ["engine/**"]
+
+concurrency:
+  group: hiredlight-engine
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test engine/*.test.mjs
+      - run: node engine/run.smoke.mjs
+
+  run:
+    needs: test
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      UNSUBSCRIBE_SECRET: ${{ secrets.UNSUBSCRIBE_SECRET }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      FORCE_REFRESH: ${{ inputs.force_refresh }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node engine/run.mjs

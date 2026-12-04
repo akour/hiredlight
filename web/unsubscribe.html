@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unsubscribe from Hiredlight</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="wrap">
+  <header><a class="logo" href="./"><i></i>Hiredlight</a></header>
+  <h1 id="t">Unsubscribing…</h1>
+  <p class="sub" id="p"></p>
+  <a class="btn" href="app.html">Change your picks instead</a>
+</div>
+<script src="config.js"></script>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search), cfg = window.HIREDLIGHT || {};
+  try {
+    const r = await fetch(`${cfg.SUPABASE_URL}/functions/v1/unsubscribe`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ u: q.get("u"), t: q.get("t") }) });
+    if (!r.ok) throw new Error();
+    document.getElementById("t").textContent = "You're unsubscribed";
+    document.getElementById("p").textContent = "No more job emails. Your matches are still on the website whenever you want them, and you can turn emails back on from your picks.";
+  } catch {
+    document.getElementById("t").textContent = "That link didn't work";
+    document.getElementById("p").textContent = "Sign in and tick \"Pause emails\" in your picks instead.";
+  }
+})();
+</script></body></html>
