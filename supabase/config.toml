@@ -1,0 +1,8 @@
+# Minimal Supabase CLI config, used by .github/workflows/setup.yml to deploy functions.
+project_id = "hiredlight"
+
+[functions.billing]
+verify_jwt = false
+
+[functions.unsubscribe]
+verify_jwt = false

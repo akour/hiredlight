@@ -39,10 +39,20 @@ jobs:
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
       UNSUBSCRIBE_SECRET: ${{ secrets.UNSUBSCRIBE_SECRET }}
-      SITE_URL: ${{ vars.SITE_URL }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://hiredlight.sort3d.space' }}
       FORCE_REFRESH: ${{ inputs.force_refresh }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Get the database service key
+        if: env.SUPABASE_SERVICE_ROLE_KEY == ''
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          # No service key saved as a secret: fetch it with the Supabase access token instead.
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || exit 0
+          key=$(curl -sf "https://api.supabase.com/v1/projects/krkcaeagjtznkdanqvyd/api-keys?reveal=true" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.[] | select(.name=="service_role") | .api_key')
+          echo "::add-mask::$key"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$key" >> "$GITHUB_ENV"
       - run: node engine/run.mjs

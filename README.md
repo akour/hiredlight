@@ -45,8 +45,8 @@ Paddle is the merchant of record: it charges cards worldwide, handles sales tax 
 2. Catalog → Products → New product "Hiredlight" (tax category: Standard digital goods). Copy its product ID (`pro_...`). No price needed: the app sends the admin-set price.
 3. Checkout → Checkout settings → Default payment link: `https://hiredlight.sort3d.space/checkout.html`. Add `hiredlight.sort3d.space` under approved domains.
 4. Developer tools → Authentication: create an API key (secret) and a client-side token (public). Put the client-side token in `web/config.js` as `PADDLE_CLIENT_TOKEN`.
-5. Developer tools → Notifications: new destination `https://krkcaeagjtznkdanqvyd.supabase.co/functions/v1/billing/webhook`, events `subscription.*`. Copy its secret key.
-6. Deploy the Supabase functions `billing` and `unsubscribe` (JWT verification off for both) and set their secrets: `SITE_URL`, `SUPABASE_ANON_KEY`, `PADDLE_API_KEY`, `PADDLE_PRODUCT_ID`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_ENV` (`sandbox`, later `production`), `UNSUBSCRIBE_SECRET` (same as GitHub).
+5. (Done automatically by the setup workflow: the Paddle webhook destination.)
+6. Add the repo secrets `SUPABASE_ACCESS_TOKEN` (supabase.com/dashboard/account/tokens) and `PADDLE_API_KEY`, then run **Actions → Hiredlight setup → Run workflow**. It deploys the `billing` and `unsubscribe` functions, sets their secrets, creates the Paddle webhook and stores its signing secret, and can make your email admin.
 
 ## Launch checks
 - [ ] Sign up, confirm email, set picks for the three test roles (ML Engineer, AI Product Manager, AI Marketing / Growth Manager).
