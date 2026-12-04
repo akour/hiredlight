@@ -89,7 +89,8 @@ const sentToday = (await db(`matches?emailed_at=gte.${today}T00:00:00Z&select=us
 let budget = Number(settings.email_daily_limit ?? 95) - new Set(sentToday).size;
 let emailed = 0;
 const cap = Number(settings.email_job_cap ?? 10);
-const sign = id => createHmac("sha256", UNSUBSCRIBE_SECRET).update(id).digest("hex");
+// Unsubscribe links are signed with UNSUBSCRIBE_SECRET, or with the database service key when that is not set.
+const sign = id => createHmac("sha256", UNSUBSCRIBE_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY).update(id).digest("hex");
 
 for (const p of profiles) {
   if (!RESEND_API_KEY || budget <= 0) break;
