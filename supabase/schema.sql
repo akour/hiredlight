@@ -268,3 +268,11 @@ drop policy if exists resumes_own_update on storage.objects;
 create policy resumes_own_update on storage.objects for update to authenticated using (bucket_id = 'resumes' and (storage.foldername(name))[1] = auth.uid()::text);
 drop policy if exists resumes_own_delete on storage.objects;
 create policy resumes_own_delete on storage.objects for delete to authenticated using (bucket_id = 'resumes' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ---------- Access for the website (row-level security above still decides which rows) ----------
+grant usage on schema public to anon, authenticated;
+grant select on public.settings to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.admin_metrics(integer), public.admin_find_users(text), public.admin_extend_trial(uuid, integer), public.is_admin(), public.is_strong_admin() to authenticated;
+revoke execute on function public.admin_metrics(integer), public.admin_find_users(text), public.admin_extend_trial(uuid, integer) from anon;
