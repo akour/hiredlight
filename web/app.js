@@ -9,7 +9,7 @@ const say = (el, text, bad) => { el = typeof el === "string" ? $(el) : el; el.te
 for (let h = 0; h < 24; h++) $("email_hour").insertAdjacentHTML("beforeend", `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`);
 
 // Sign in, create account, forgot password and "check your email" are four screens of one card, picked by the URL hash.
-const MODES = ["signin", "signup", "forgot", "sent"];
+const MODES = ["signin", "forgot", "sent"];
 const modeFromHash = () => { const h = location.hash.replace("#", ""); return MODES.includes(h) ? h : "signin"; };
 function friendly(error) {
   const m = String(error?.message || error || "");
@@ -22,6 +22,7 @@ function friendly(error) {
 }
 function showAuth() {
   if (user) return;
+  if (location.hash === "#signup") { location.replace("start.html"); return; } // creating an account starts with the picks
   const mode = modeFromHash();
   $("auth").hidden = false; $("appView").hidden = true; $("topnav").innerHTML = "";
   document.querySelectorAll("#auth [data-mode]").forEach(el => el.hidden = el.dataset.mode !== mode);
@@ -29,10 +30,9 @@ function showAuth() {
   const carried = takePicksFromSignup();
   document.querySelectorAll("[data-carry]").forEach(el => {
     el.hidden = !carried;
-    if (carried) el.innerHTML = `Your picks are saved: <b>${esc(carried.title.trim())}</b> jobs${carried.where?.trim() ? ` in <b>${esc(carried.where.trim())}</b>` : ""}${carried.level ? `, <b>${esc(carried.level)}</b> level` : ""}.`;
+    if (carried) el.innerHTML = `Your picks are ready: ${picksSentence(carried)} Sign in and we'll add them to your account.`;
   });
-  if (settings.trial_enabled !== undefined) $("su_sub").textContent = settings.trial_enabled && !settings.trial_card_required ? `Free for ${settings.trial_days} days. No card needed.` : "Free to start. No card needed.";
-  document.title = { signin: "Sign in", signup: "Create your account", forgot: "Reset your password", sent: "Check your email" }[mode] + " · Hiredlight";
+  document.title = { signin: "Sign in", forgot: "Reset your password", sent: "Check your email" }[mode] + " · Hiredlight";
   const first = document.querySelector(`#auth [data-mode="${mode}"] input`);
   if (first && !first.value) setTimeout(() => first.focus(), 0);
 }
@@ -55,18 +55,6 @@ $("signinForm").onsubmit = async e => {
   busy(f, false, "Sign in");
   say(formMsg(f), error ? friendly(error) : "", !!error);
 };
-$("signupForm").onsubmit = async e => {
-  e.preventDefault(); const f = e.target;
-  const email = $("su_email").value.trim(), password = $("su_pw").value;
-  if (!validEmail(email)) return say(formMsg(f), "Enter a valid email address.", true);
-  if (password.length < 8) return say(formMsg(f), "Use a password with at least 8 characters.", true);
-  busy(f, true, "Creating account…");
-  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
-  busy(f, false, "Create account");
-  if (error) return say(formMsg(f), friendly(error), true);
-  if (data?.user && !data.user.identities?.length) return say(formMsg(f), "There's already an account with this email. Sign in instead, or reset your password.", true);
-  if (!data?.session) { $("sentText").innerHTML = `We sent a confirmation link to <b>${esc(email)}</b>. Open it to finish creating your account.`; location.hash = "sent"; }
-};
 $("forgotForm").onsubmit = async e => {
   e.preventDefault(); const f = e.target;
   const email = $("fp_email").value.trim();
@@ -79,7 +67,7 @@ $("forgotForm").onsubmit = async e => {
   location.hash = "sent";
 };
 // Carry the typed email between screens so nobody types it twice.
-["si_email", "su_email", "fp_email"].forEach(id => $(id).addEventListener("input", e => ["si_email", "su_email", "fp_email"].forEach(o => { if (o !== id) $(o).value = e.target.value; })));
+["si_email", "fp_email"].forEach(id => $(id).addEventListener("input", e => ["si_email", "fp_email"].forEach(o => { if (o !== id) $(o).value = e.target.value; })));
 
 async function loadAll() {
   settings = await loadSettings();
@@ -87,20 +75,22 @@ async function loadAll() {
   const sub = (await sb.from("subscriptions").select("*").eq("user_id", user.id).maybeSingle()).data;
   tracking = Object.fromEntries(((await sb.from("tracking").select("job_url,status")).data || []).map(t => [t.job_url, t.status]));
   await applyCarriedPicks();
+  if (!(profile.titles || []).length && $("reset").hidden) { location.replace("start.html"); return; } // no picks yet: set them up first
   fillPicks(); renderAccess(sub); await renderList();
 }
 
-// First sign-in after the home page: turn "Send me X jobs in Y at Z level" into the account's picks.
+// First sign-in: picks chosen in Get started come from this browser, or from the account itself (saved at sign-up),
+// so they apply even when the confirmation link is opened on another device.
 async function applyCarriedPicks() {
-  const p = takePicksFromSignup();
-  if (!p) return;
-  clearPicksFromSignup();
-  if (profile.titles?.length) return;
-  const where = list(p.where), remote = where.some(w => /^remote$/i.test(w));
-  const patch = { titles: list(p.title), locations: where.filter(w => !/^remote$/i.test(w)), remote_only: remote,
-    seniority: LEVELS[p.level] || "", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", updated_at: new Date().toISOString() };
+  const local = takePicksFromSignup(), meta = normalizePicks(user.user_metadata?.picks);
+  const p = local || meta;
+  if (local) clearPicksFromSignup();
+  if (!p || (profile.titles?.length && !local)) return;
+  const patch = { titles: p.titles, locations: p.locations, remote_only: p.remote_only, seniority: p.seniority, exclude_words: p.exclude_words,
+    alert_channel: p.alert_channel, email_hour: p.email_hour, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", updated_at: new Date().toISOString() };
   const { error } = await sb.from("profiles").update(patch).eq("user_id", user.id);
   if (!error) Object.assign(profile, patch);
+  if (meta) sb.auth.updateUser({ data: { picks: null } });
 }
 
 function sentence() {
@@ -204,7 +194,10 @@ $("resetForm").onsubmit = async e => {
   e.preventDefault();
   const { error } = await sb.auth.updateUser({ password: $("newpw").value });
   say("resetMsg", error ? error.message : "Password saved.", !!error);
-  if (!error) setTimeout(() => { $("reset").hidden = true; if (user) $("appView").hidden = false; }, 1200);
+  if (!error) setTimeout(() => {
+    if (user && !(profile.titles || []).length) { location.href = "start.html"; return; } // new account: pick jobs next
+    $("reset").hidden = true; if (user) $("appView").hidden = false;
+  }, 1000);
 };
 document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; renderList(); });
 

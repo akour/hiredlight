@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hiredlight</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="wrap">
@@ -32,21 +32,6 @@
         <p class="msg" role="alert"></p>
       </form>
 
-      <!-- Create account -->
-      <form id="signupForm" data-mode="signup" novalidate>
-        <h1>Create your account</h1>
-        <p class="muted lead" id="su_sub">Free to start. No card needed.</p>
-        <div class="carry" data-carry hidden></div>
-        <label for="su_email">Email</label>
-        <input type="email" id="su_email" required autocomplete="email" inputmode="email">
-        <label for="su_pw">Password</label>
-        <div class="pwbox"><input type="password" id="su_pw" required minlength="8" autocomplete="new-password" aria-describedby="su_hint"><button type="button" class="show" aria-label="Show password">Show</button></div>
-        <p class="hint" id="su_hint">At least 8 characters.</p>
-        <button class="primary wide">Create account</button>
-        <p class="msg" role="alert"></p>
-        <p class="legalnote">By creating an account you agree to the <a href="terms.html">Terms of service</a> and <a href="privacy.html">Privacy notice</a>.</p>
-      </form>
-
       <!-- Forgot password -->
       <form id="forgotForm" data-mode="forgot" novalidate>
         <h1>Reset your password</h1>
@@ -61,11 +46,10 @@
       <div id="sentBox" data-mode="sent">
         <h1>Check your email</h1>
         <p class="lead" id="sentText"></p>
-        <p class="muted">Didn't get it? Check your spam folder, or <a href="#signup">try again</a>.</p>
+        <p class="muted">Didn't get it? Check your spam folder, or <a href="#forgot">try again</a>.</p>
       </div>
     </div>
-    <p class="switch" data-for="signin">New to Hiredlight? <a href="#signup">Create an account</a></p>
-    <p class="switch" data-for="signup">Already have an account? <a href="#signin">Sign in</a></p>
+    <p class="switch" data-for="signin">New to Hiredlight? <a href="start.html">Get started</a></p>
     <p class="switch" data-for="forgot sent"><a href="#signin">Back to sign in</a></p>
   </section>
 
@@ -113,9 +97,9 @@
   </section>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=3"></script>
-<script src="common.js?v=3"></script>
-<script src="app.js?v=3"></script>
-<script src="legal.js?v=3"></script>
+<script src="config.js?v=4"></script>
+<script src="common.js?v=4"></script>
+<script src="app.js?v=4"></script>
+<script src="legal.js?v=4"></script>
 </body>
 </html>

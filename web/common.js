@@ -25,18 +25,45 @@ function pricingLines(s) {
   return out;
 }
 
-// Picks typed on the home page ride along to sign-up, then fill the new account's first picks.
+// Picks chosen before signing in (the Get started flow, or the home page sentence) ride along to the account.
+// Shape: { titles, locations, remote_only, seniority, exclude_words, alert_channel, email_hour, at }
+function normalizePicks(p) {
+  if (!p) return null;
+  if (!Array.isArray(p.titles) && p.title) { // older home-page shape { title, where, level }
+    const where = list(p.where);
+    p = { titles: list(p.title), locations: where.filter(w => !/^remote$/i.test(w)), remote_only: where.some(w => /^remote$/i.test(w)), seniority: p.level || "", at: p.at };
+  }
+  const out = {
+    titles: (p.titles || []).map(String).filter(Boolean).slice(0, 20),
+    locations: (p.locations || []).map(String).filter(Boolean).slice(0, 20),
+    remote_only: !!p.remote_only,
+    seniority: ["entry", "mid", "senior", "lead", "director"].includes(p.seniority) ? p.seniority : "",
+    exclude_words: (p.exclude_words || []).map(String).filter(Boolean).slice(0, 30),
+    alert_channel: ["both", "email", "web"].includes(p.alert_channel) ? p.alert_channel : "both",
+    email_hour: Number.isInteger(Number(p.email_hour)) && p.email_hour !== "" && p.email_hour != null ? Math.min(23, Math.max(0, Number(p.email_hour))) : 8,
+    at: p.at || Date.now()
+  };
+  return out.titles.length ? out : null;
+}
 function savePicksForSignup(p) {
   try { localStorage.setItem("hl_picks", JSON.stringify({ ...p, at: Date.now() })); } catch {}
 }
 function takePicksFromSignup() {
   try {
     const p = JSON.parse(localStorage.getItem("hl_picks") || "null");
-    if (!p || Date.now() - p.at > 7 * 864e5 || !String(p.title || "").trim()) return null;
-    return p;
+    if (!p || Date.now() - p.at > 14 * 864e5) return null;
+    return normalizePicks(p);
   } catch { return null; }
 }
 function clearPicksFromSignup() { try { localStorage.removeItem("hl_picks"); } catch {} }
+function picksSentence(p, bold = v => `<b>${esc(v)}</b>`) {
+  if (!p?.titles?.length) return "";
+  const where = p.remote_only ? bold("remote") + (p.locations?.length ? " or " + p.locations.map(bold).join(", ") : "")
+    : p.locations?.length ? p.locations.map(bold).join(", ") : bold("anywhere");
+  const level = p.seniority ? ` at ${bold(p.seniority)} level` : "";
+  const by = { both: "by email and on the website", email: "by email", web: "on the website" }[p.alert_channel || "both"];
+  return `New ${p.titles.map(bold).join(", ")} jobs in ${where}${level}, ${by}.`;
+}
 
 async function billing(action) {
   const { data: { session } } = await sb.auth.getSession();

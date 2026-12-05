@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hiredlight: new jobs you picked, every morning</title>
 <meta name="description" content="Pick exactly the jobs you want. Every morning Hiredlight checks employers' career sites and sends you only the new openings that match.">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script>/* Sign-in links (invites, email confirmations, resets) that land here belong to the account page. */
 if (/access_token=|error_description=/.test(location.hash)) location.replace("app.html" + location.hash);</script>
 </head>
@@ -57,8 +57,8 @@ if (/access_token=|error_description=/.test(location.hash)) location.replace("ap
 </div>
 <footer><span>© 2026 Hiredlight</span><a href="terms.html">Terms of service</a><a href="privacy.html">Privacy notice</a><a href="refunds.html">Refund policy</a><span>Contact: hired@sort3d.space</span></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=3"></script>
-<script src="common.js?v=3"></script>
+<script src="config.js?v=4"></script>
+<script src="common.js?v=4"></script>
 <script>
 (async () => {
   const ask = $("ask"), title = $("q_title");
@@ -67,7 +67,7 @@ if (/access_token=|error_description=/.test(location.hash)) location.replace("ap
   ask.onsubmit = e => {
     e.preventDefault();
     savePicksForSignup({ title: title.value, where: $("q_where").value, level: $("q_level").value });
-    location.href = "app.html#signup";
+    location.href = "start.html";
   };
 
   const s = Object.assign({ trial_enabled: true, trial_days: 7, trial_card_required: false, free_tier_enabled: true, free_tier_daily_matches: 3, price_monthly_usd: 9 }, await loadSettings());
