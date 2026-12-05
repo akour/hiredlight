@@ -73,11 +73,11 @@ for (const p of profiles) {
   for (const job of openJobs) {
     if (hidden.has(`${p.user_id}|${job.url}`)) continue;
     const m = scoreJob(job, p, scoring, now);
-    if (m) rows.push({ user_id: p.user_id, job_url: job.url, score: m.score, why: m.why });
+    if (m) rows.push({ user_id: p.user_id, job_url: job.url, score: m.score, why: m.why, outside: m.outside });
   }
-  rows.sort((a, b) => b.score - a.score);
+  rows.sort((a, b) => a.outside - b.outside || b.score - a.score);
   if (access.level === "free") rows = rows.slice(0, access.cap);
-  if (rows.length) await db("matches?on_conflict=user_id,job_url", { method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify(rows) });
+  if (rows.length) await db("matches?on_conflict=user_id,job_url", { method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
   matched += rows.length;
   fresh[p.user_id] = access;
 }
@@ -96,7 +96,7 @@ for (const p of profiles) {
   if (!RESEND_API_KEY || budget <= 0) break;
   if (!fresh[p.user_id] || p.emails_paused || p.alert_channel === "web") continue;
   if (localHour(p.timezone) !== p.email_hour || sentToday.includes(p.user_id)) continue;
-  const pending = await db(`matches?user_id=eq.${p.user_id}&emailed_at=is.null&select=job_url,score,why,jobs(title,company,location)&order=score.desc`);
+  const pending = await db(`matches?user_id=eq.${p.user_id}&emailed_at=is.null&select=job_url,score,why,jobs(title,company,location)&order=outside.asc,score.desc`);
   if (!pending.length) continue; // nothing new today: send nothing
   const top = pending.slice(0, cap), more = pending.length - top.length;
   const first = (p.name || "").split(" ")[0] || "there";

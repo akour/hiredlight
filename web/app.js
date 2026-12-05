@@ -213,7 +213,7 @@ function passes(r, skip) {
 async function renderList() {
   document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("primary", b.dataset.tab === tab));
   if (tab === "new") {
-    const { data } = await sb.from("matches").select("job_url,score,why,created_at,jobs(title,company,location,mode,open,first_seen)").order("score", { ascending: false }).limit(1000);
+    const { data } = await sb.from("matches").select("job_url,score,why,outside,created_at,jobs(title,company,location,mode,open,first_seen)").order("score", { ascending: false }).limit(1000);
     rows = (data || []).filter(r => r.jobs?.open && tracking[r.job_url] !== "not_relevant");
   } else {
     const urls = Object.keys(tracking).filter(u => tracking[u] && tracking[u] !== "not_relevant");
@@ -272,13 +272,16 @@ function drawList(keepLimit) {
   if (!keepLimit) limit = PAGE;
   drawFilters();
   let shown = rows.filter(r => passes(r));
-  const by = { score: (a, b) => (b.score ?? 0) - (a.score ?? 0), new: (a, b) => a.f.age - b.f.age, company: (a, b) => a.f.company.localeCompare(b.f.company) || (b.score ?? 0) - (a.score ?? 0) }[filters.sort] || (() => 0);
+  const by = { score: (a, b) => (a.outside ? 1 : 0) - (b.outside ? 1 : 0) || (b.score ?? 0) - (a.score ?? 0), new: (a, b) => a.f.age - b.f.age, company: (a, b) => a.f.company.localeCompare(b.f.company) || (b.score ?? 0) - (a.score ?? 0) }[filters.sort] || (() => 0);
   shown = shown.sort(by);
   const filtered = shown.length !== rows.length, noun = tab === "new" ? "matches" : "tracked jobs";
   $("n").textContent = shown.length;
   $("nsub").textContent = filtered ? `of ${rows.length} ${noun}` : tab === "new" ? (shown.length === 1 ? "match" : "matches") : "tracked jobs";
   const page = shown.slice(0, limit), left = shown.length - page.length;
-  $("list").innerHTML = shown.length ? `<div class="jobs">${page.map(jobRow).join("")}</div>`
+  // Best-match order lists jobs in the chosen places first, then the rest under a divider.
+  const split = filters.sort === "score" && page.some(r => r.outside) && page.some(r => !r.outside);
+  const rowsHtml = page.map((r, k) => (split && r.outside && !page[k - 1]?.outside ? `<div class="divider" role="separator">Outside your places</div>` : "") + jobRow(r)).join("");
+  $("list").innerHTML = shown.length ? `<div class="jobs">${rowsHtml}</div>`
     : filtered ? `<div class="jobs empty"><b>No matches with these filters</b>Remove a filter or <button type="button" class="link" data-clear>clear all filters</button> to see every match.</div>`
     : `<div class="jobs empty">${tab === "new"
       ? (profile.titles?.length ? "<b>No matches yet</b>New jobs are collected every morning. If this stays empty for a few days, add more titles or places to your picks." : "<b>Tell us what you're looking for</b>Add your job titles under Your picks and save. Matches start with the next morning check.")

@@ -39,6 +39,18 @@ test("location and seniority adjust the score", () => {
   assert.ok(there > base);
 });
 
+test("jobs outside the chosen places stay, marked to go after the rest", () => {
+  const picks = { titles: ["marketing manager"], locations: ["London"] };
+  const inside = scoreJob(job("Marketing Manager"), picks, settings, now);
+  const away = scoreJob(job("Senior Marketing Manager", { location: "Remote - US" }), picks, settings, now);
+  assert.equal(inside.outside, false);
+  assert.equal(away.outside, true);
+  assert.match(away.why, /outside your places/);
+  const remoteWanted = scoreJob(job("Marketing Manager", { location: "Remote - US" }), { ...picks, remote_only: true }, settings, now);
+  assert.equal(remoteWanted.outside, false);
+  assert.equal(scoreJob(job("Marketing Manager", { location: "Berlin" }), { titles: ["marketing manager"] }, settings, now).outside, false);
+});
+
 test("synonym parsing and mode detection", () => {
   assert.deepEqual(parseSynonyms("a = b, c\nbad line")["a"], ["b", "c"]);
   assert.equal(detectMode({ title: "Engineer", location: "Remote, EU" }), "remote");

@@ -53,8 +53,8 @@ async function preview(raw: any) {
   const s = jobsCache.settings;
   const scoring = { min_score: s.min_score, freshness_days: s.freshness_days, synonyms: parseSynonyms(s.synonyms) };
   const hits = [];
-  for (const job of jobsCache.jobs) { const m = scoreJob(job, picks, scoring, now); if (m) hits.push({ score: m.score, title: job.title, company: job.company, location: job.location }); }
-  hits.sort((a, b) => b.score - a.score);
+  for (const job of jobsCache.jobs) { const m = scoreJob(job, picks, scoring, now); if (m) hits.push({ score: m.score, outside: !!m.outside, title: job.title, company: job.company, location: job.location }); }
+  hits.sort((a, b) => Number(a.outside) - Number(b.outside) || b.score - a.score);
   return { total: hits.length, sample: hits.slice(0, 3).map(({ title, company, location }) => ({ title, company, location })) };
 }
 
@@ -82,13 +82,13 @@ Deno.serve(async req => {
     const jobs = await allRows(`jobs?open=eq.true&first_seen=gte.${encodeURIComponent(since)}&select=url,title,company,location,mode,content,first_seen`);
     const hidden = new Set((await db(`tracking?user_id=eq.${user.id}&status=eq.not_relevant&select=job_url`)).map((t: { job_url: string }) => t.job_url));
 
-    let rows: { user_id: string; job_url: string; score: number; why: string }[] = [];
+    let rows: { user_id: string; job_url: string; score: number; why: string; outside: boolean }[] = [];
     for (const job of jobs) {
       if (hidden.has(job.url)) continue;
       const m = scoreJob(job, profile, scoring, now);
-      if (m) rows.push({ user_id: user.id, job_url: job.url, score: m.score, why: m.why });
+      if (m) rows.push({ user_id: user.id, job_url: job.url, score: m.score, why: m.why, outside: !!m.outside });
     }
-    rows.sort((a, b) => b.score - a.score);
+    rows.sort((a, b) => Number(a.outside) - Number(b.outside) || b.score - a.score);
     const total = rows.length;
     if (access.level === "free") {
       // Free plan: the day's small batch. Count what is already there today so a re-save can't top it up.
@@ -97,7 +97,7 @@ Deno.serve(async req => {
       rows = rows.slice(0, Math.max(0, Number(access.cap ?? 3) - have));
     }
     for (let k = 0; k < rows.length; k += 500) {
-      await db("matches?on_conflict=user_id,job_url", { method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify(rows.slice(k, k + 500)) });
+      await db("matches?on_conflict=user_id,job_url", { method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows.slice(k, k + 500)) });
     }
     return json({ matched: rows.length, total, scanned: jobs.length });
   } catch (e) {

@@ -68,12 +68,15 @@ export function scoreJob(job, picks, settings, now = new Date()) {
     if ((SENIORITY[picks.seniority] || []).some(w => hasTerm(job.title, w))) { score += 12; why.push(`${picks.seniority} level`); }
     else score -= 6;
   }
+  // Chosen places come first: a job in one of them (or remote, when remote is wanted) is "inside";
+  // anything else stays a match but is marked outside, and lists and emails put it after every inside job.
   const locations = (picks.locations || []).filter(Boolean);
+  let outside = false;
   if (locations.length) {
     const place = locations.find(l => hasTerm(job.location, l));
-    if (mode === "remote") { score += 10; why.push("remote"); }
-    else if (place) { score += 10; why.push(`in ${place}`); }
-    else score -= 10;
+    if (place) { score += 10; why.push(`in ${place}`); }
+    else if (picks.remote_only && mode === "remote") { score += 10; why.push("remote"); }
+    else { outside = true; why.push("outside your places"); }
   } else if (mode === "remote") { score += 6; why.push("remote"); }
 
   const mentioned = (picks.include_words || []).filter(w => hasTerm(`${job.title} ${job.content || ""}`, w));
@@ -82,7 +85,7 @@ export function scoreJob(job, picks, settings, now = new Date()) {
 
   score = Math.max(0, Math.min(99, score));
   if (score < Number(settings.min_score ?? 55)) return null;
-  return { score, why: why.join("; "), mode };
+  return { score, why: why.join("; "), mode, outside };
 }
 
 /** Who gets what: paid, app trial, free tier or nothing. */

@@ -67,7 +67,7 @@ create table if not exists public.jobs (
 );
 create index if not exists jobs_open_first_seen on public.jobs (open, first_seen desc);
 
-create table if not exists public.matches (
+create table if not exists public.matches ( -- see migrations/002 for "outside"
   user_id uuid references auth.users(id) on delete cascade,
   job_url text references public.jobs(url) on delete cascade,
   score smallint not null,
