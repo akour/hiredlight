@@ -128,7 +128,7 @@ function sentence() {
 
 function fillPicks() {
   $("sentence").innerHTML = sentence();
-  $("picksBox").open = !(profile.titles || []).length;
+
   $("titles").value = (profile.titles || []).join(", ");
   $("locations").value = (profile.locations || []).join(", ");
   $("remote_only").checked = !!profile.remote_only;
@@ -149,13 +149,22 @@ function renderAccess(sub) {
   else if (settings.trial_enabled && !settings.trial_card_required && trialEnds > new Date()) text = `Free trial: full access until ${trialEnds.toLocaleDateString()}.`;
   else if (settings.free_tier_enabled) text = `Free plan: your top ${settings.free_tier_daily_matches} matches a day. Upgrade for all of them.`;
   else text = "Subscribe to start getting matches.";
-  $("access").textContent = text + " New jobs are collected every morning.";
-  $("billingBox").innerHTML = `<h2>Plan</h2><p class="muted" style="margin-top:0">${esc(pricingLines(settings).join(". "))}.</p>
-    <div class="row">${sub?.provider_customer_id ? `<button type="button" id="portal">Manage billing</button>` : `<button type="button" class="acc" id="checkout">Upgrade, ${money(settings.price_monthly_usd)}/month</button>`}</div><p class="msg" id="billMsg"></p>`;
+  $("access").textContent = `${pricingLines(settings).join(". ")}. New jobs are collected every morning.`;
+  $("billingBox").innerHTML = `<span class="mini-k">Plan</span><span class="mini-v">${esc(text.replace(/ Upgrade for all of them\.$/, ""))}</span>
+    ${sub?.provider_customer_id ? `<button type="button" class="link mini-a" id="portal">Manage billing</button>` : sub?.status === "active" ? "" : `<button type="button" class="link mini-a up" id="checkout">Upgrade, ${money(settings.price_monthly_usd)}/month</button>`}<p class="msg" id="billMsg"></p>`;
   const go = a => billing(a).catch(e => $("billMsg").textContent = e.message);
   $("checkout")?.addEventListener("click", () => go("checkout"));
   $("portal")?.addEventListener("click", () => go("portal"));
 }
+
+function togglePicks(open) {
+  $("picks").hidden = !open; $("editPicks").setAttribute("aria-expanded", String(open)); $("editPicks").textContent = open ? "Close" : "Edit picks";
+  if (open) { fillPicks(); $("picks").scrollIntoView({ block: "nearest", behavior: "smooth" }); $("titles").focus({ preventScroll: true }); }
+}
+$("editPicks").onclick = () => togglePicks($("picks").hidden);
+$("picksCancel").onclick = () => togglePicks(false);
+addEventListener("scroll", () => { $("totop").hidden = scrollY < 900; }, { passive: true });
+$("totop").onclick = () => { scrollTo({ top: $("toolbar").offsetTop - 8, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
 
 $("picks").onsubmit = async e => {
   e.preventDefault();
@@ -167,7 +176,7 @@ $("picks").onsubmit = async e => {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", updated_at: new Date().toISOString() };
   const { error } = await sb.from("profiles").update(patch).eq("user_id", user.id);
   say("picksMsg", error ? error.message : "Saved. New matches arrive with the next morning check.", !!error);
-  if (!error) { Object.assign(profile, patch); $("sentence").innerHTML = sentence(); $("picksBox").open = false; await findNow(true); say("picksMsg", ""); }
+  if (!error) { Object.assign(profile, patch); $("sentence").innerHTML = sentence(); togglePicks(false); await findNow(true); say("picksMsg", ""); }
 };
 
 $("resume").onchange = async e => {
@@ -267,23 +276,41 @@ function drawFilters() {
   $("f_clear").hidden = !active;
 }
 
-function drawList() {
+// 30 at a time: a "Show more" button adds the next 30, and any filter change starts again from the top.
+const PAGE = 30;
+let limit = PAGE;
+function jobRow(r) {
+  const j = r.jobs || {}, age = r.f.age;
+  const found = age < 1 ? `<span class="tag">New today</span>` : age < 999 ? `<span>found ${Math.floor(age)}d ago</span>` : "";
+  const mode = j.mode && j.mode !== "unknown" && !String(j.location || "").toLowerCase().includes(j.mode) ? ` (${esc(j.mode)})` : "";
+  const band = r.score >= 85 ? "hi" : r.score >= 70 ? "mid" : "lo";
+  return `<article class="job">
+    ${r.score != null ? `<div class="sc ${band}" style="--p:${Math.min(100, r.score)}" title="${r.score}% match"><span>${r.score}</span></div>` : `<div class="sc none" aria-hidden="true"></div>`}
+    <div class="jmain"><h3><a href="${esc(r.job_url)}" target="_blank" rel="noopener">${esc(j.title)}</a></h3>
+      <div class="where"><strong>${esc(j.company)}</strong>${j.location ? `<span>${esc(j.location)}${mode}</span>` : ""}${found}</div>
+      ${r.why ? `<div class="why" title="${esc(r.why)}">${esc(r.why.charAt(0).toUpperCase() + r.why.slice(1))}</div>` : ""}</div>
+    <select class="track${tracking[r.job_url] ? " set" : ""}" data-url="${esc(r.job_url)}" aria-label="Track ${esc(j.title)}">${STATUSES.map(([v, l]) => `<option value="${v}" ${tracking[r.job_url] === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+  </article>`;
+}
+function drawList(keepLimit) {
+  if (!keepLimit) limit = PAGE;
   drawFilters();
   let shown = rows.filter(r => passes(r));
   const by = { score: (a, b) => (b.score ?? 0) - (a.score ?? 0), new: (a, b) => a.f.age - b.f.age, company: (a, b) => a.f.company.localeCompare(b.f.company) || (b.score ?? 0) - (a.score ?? 0) }[filters.sort] || (() => 0);
   shown = shown.sort(by);
-  const filtered = shown.length !== rows.length;
+  const filtered = shown.length !== rows.length, noun = tab === "new" ? "matches" : "tracked jobs";
   $("n").textContent = shown.length;
-  $("nsub").textContent = filtered ? `of ${rows.length} ${tab === "new" ? "matches" : "tracked jobs"}` : tab === "new" ? "open jobs match your picks" : "jobs you're tracking";
-  $("list").innerHTML = shown.length ? `<div class="jobs">${shown.map(r => `<article class="job"><div><h3><a href="${esc(r.job_url)}" target="_blank" rel="noopener">${esc(r.jobs?.title)}</a></h3>
-    <div class="where"><strong>${esc(r.jobs?.company)}</strong>${r.jobs?.location ? `, ${esc(r.jobs.location)}` : ""}${r.jobs?.mode && r.jobs.mode !== "unknown" && !String(r.jobs.location || "").toLowerCase().includes(r.jobs.mode) ? ` (${esc(r.jobs.mode)})` : ""}${r.f.age < 1 ? ` <span class="tag">New today</span>` : r.f.age < 999 ? ` <span class="age">· found ${Math.floor(r.f.age)} day${Math.floor(r.f.age) === 1 ? "" : "s"} ago</span>` : ""}</div></div>
-    ${r.score != null ? `<div class="score">${r.score}%<small>match</small></div><div class="meter" aria-hidden="true"><i style="width:${Math.min(100, r.score)}%"></i></div>` : "<div></div>"}
-    <div class="foot"><span class="why">${esc(r.why)}</span>
-    <select data-url="${esc(r.job_url)}" aria-label="Track this job">${STATUSES.map(([v, l]) => `<option value="${v}" ${tracking[r.job_url] === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></article>`).join("")}</div>`
+  $("nsub").textContent = filtered ? `of ${rows.length} ${noun}` : tab === "new" ? (shown.length === 1 ? "match" : "matches") : "tracked jobs";
+  const page = shown.slice(0, limit), left = shown.length - page.length;
+  $("list").innerHTML = shown.length ? `<div class="jobs">${page.map(jobRow).join("")}</div>`
     : filtered ? `<div class="jobs empty"><b>No matches with these filters</b>Remove a filter or <button type="button" class="link" data-clear>clear all filters</button> to see every match.</div>`
     : `<div class="jobs empty">${tab === "new"
       ? (profile.titles?.length ? "<b>No matches yet</b>New jobs are collected every morning. If this stays empty for a few days, add more titles or places to your picks." : "<b>Tell us what you're looking for</b>Add your job titles under Your picks and save. Matches start with the next morning check.")
       : "<b>Nothing tracked yet</b>Use the Track menu on any match to save it or mark it applied."}</div>`;
+  $("more").innerHTML = left > 0 ? `<div class="more"><span class="muted">Showing ${page.length} of ${shown.length}</span>
+    <button type="button" id="moreBtn">Show ${Math.min(PAGE, left)} more</button>${left > PAGE ? `<button type="button" class="link" id="allBtn">Show all ${shown.length}</button>` : ""}</div>` : "";
+  $("moreBtn")?.addEventListener("click", () => { limit += PAGE; drawList(true); });
+  $("allBtn")?.addEventListener("click", () => { limit = Infinity; drawList(true); });
 }
 
 function clearFilters() { filters = Object.assign(blankFilters(), { sort: filters.sort }); keepFilters(); drawList(); }
@@ -319,6 +346,7 @@ $("list").onchange = async e => {
   tracking[url] = status;
   if (status === "not_relevant") return renderList();
   const r = rows.find(x => x.job_url === url); if (r) r.f.status = STATUS_LABEL[status || ""];
+  s.classList.toggle("set", !!status);
   drawFilters();
 };
 $("resetForm").onsubmit = async e => {
