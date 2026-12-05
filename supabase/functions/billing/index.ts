@@ -1,5 +1,6 @@
 // Billing via Paddle Billing (merchant of record: handles global sales tax; works for sellers in Jordan).
-// Routes: POST /billing/checkout (signed-in user) -> { url } to Paddle checkout
+// Routes: GET  /billing/config   (public) -> { token, environment } for Paddle.js
+//         POST /billing/checkout (signed-in user) -> { url } to Paddle checkout
 //         POST /billing/portal   (signed-in user) -> { url } to Paddle's customer portal
 //         POST /billing/webhook  (Paddle notifications) -> keeps public.subscriptions in sync
 // Price, trial length and "card needed for trial" all come from the admin settings,
@@ -7,8 +8,10 @@
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
 const PADDLE_API = Deno.env.get("PADDLE_ENV") === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
-const cors = { "access-control-allow-origin": SITE_URL || "*", "access-control-allow-headers": "authorization, content-type, apikey", "access-control-allow-methods": "POST, OPTIONS" };
+const cors = { "access-control-allow-origin": SITE_URL || "*", "access-control-allow-headers": "authorization, content-type, apikey", "access-control-allow-methods": "GET, POST, OPTIONS" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...cors, "content-type": "application/json" } });
+
+let clientToken = "";
 
 function serviceKey() {
   const v = Deno.env.get("SUPABASE_SECRET_KEYS");
@@ -65,6 +68,15 @@ Deno.serve(async req => {
         trial_ends_at: s.status === "trialing" ? (s.current_billing_period?.ends_at ?? null) : null,
         test_mode: PADDLE_API.includes("sandbox"), updated_at: new Date().toISOString() }) });
       return json({ received: true });
+    }
+
+    // Public: the Paddle client-side token for Paddle.js (meant to be public), fetched so nobody has to copy it.
+    if (route === "/config") {
+      if (!clientToken) {
+        const list = await paddle("client-tokens?status=active");
+        clientToken = list?.data?.[0]?.token ?? "";
+      }
+      return json({ token: clientToken, environment: PADDLE_API.includes("sandbox") ? "sandbox" : "production" });
     }
 
     const user = await currentUser(req);
