@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hiredlight</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div class="wrap">
@@ -91,15 +91,30 @@
       <div>
         <div class="seg" role="tablist"><button type="button" class="primary" data-tab="new" role="tab">Matches</button><button type="button" data-tab="tracked" role="tab">Tracked</button></div>
         <div class="count"><b id="n">0</b><span id="nsub" class="muted" style="font-size:16px"></span></div>
+        <div class="filters" id="filters" hidden>
+          <input type="search" id="f_q" placeholder="Search title, company or place" aria-label="Search matches" autocomplete="off">
+          <div class="fbar" id="fbar">
+            <details class="fdrop" data-key="company"><summary>Company</summary><div class="fpanel"></div></details>
+            <details class="fdrop" data-key="place"><summary>Place</summary><div class="fpanel"></div></details>
+            <details class="fdrop" data-key="mode"><summary>Work mode</summary><div class="fpanel"></div></details>
+            <details class="fdrop" data-key="level"><summary>Level</summary><div class="fpanel"></div></details>
+            <details class="fdrop" data-key="pick"><summary>Your pick</summary><div class="fpanel"></div></details>
+            <details class="fdrop" data-key="status"><summary>Status</summary><div class="fpanel"></div></details>
+            <select id="f_posted" aria-label="Posted"><option value="">Posted any time</option><option value="1">Last 24 hours</option><option value="3">Last 3 days</option><option value="7">Last week</option><option value="30">Last 30 days</option></select>
+            <select id="f_min" aria-label="Match"><option value="">Any match %</option><option value="70">70% and up</option><option value="80">80% and up</option><option value="90">90% and up</option></select>
+            <select id="f_sort" aria-label="Sort"><option value="score">Best match first</option><option value="new">Newest first</option><option value="company">Company A to Z</option></select>
+            <button type="button" class="link" id="f_clear" hidden>Clear filters</button>
+          </div>
+        </div>
         <div id="list"></div>
       </div>
     </div>
   </section>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=5"></script>
-<script src="common.js?v=5"></script>
-<script src="app.js?v=5"></script>
-<script src="legal.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="common.js?v=6"></script>
+<script src="app.js?v=6"></script>
+<script src="legal.js?v=6"></script>
 </body>
 </html>

@@ -181,28 +181,135 @@ $("resume").onchange = async e => {
   $("resumeName").textContent = `Uploaded: ${f.name}`; $("resumeMsg").textContent = "Saved privately. Only you can open it.";
 };
 
+// ---------- Matches list + filters ----------
+// All matches load once; filters, search and sort then work instantly in the page.
+let rows = [];
+const MODE_LABEL = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" };
+const LEVEL_WORDS = [["director", "Director and above", ["director", "vp", "vice president", "chief"]], ["lead", "Lead or manager", ["lead", "head", "principal", "manager"]],
+  ["senior", "Senior", ["senior", "sr", "staff"]], ["mid", "Mid level", ["mid", "intermediate", "associate"]], ["entry", "Entry level", ["intern", "internship", "junior", "entry", "graduate", "trainee"]]];
+const STATUS_LABEL = Object.fromEntries(STATUSES.map(([v, l]) => [v, v ? l : "Not tracked yet"]));
+const FILTER_KEYS = ["company", "place", "mode", "level", "pick", "status"];
+const blankFilters = () => ({ q: "", posted: "", min: "", sort: "score", company: [], place: [], mode: [], level: [], pick: [], status: [] });
+let filters = (() => { try { return Object.assign(blankFilters(), JSON.parse(localStorage.getItem("hl_filters") || "{}")); } catch { return blankFilters(); } })();
+const keepFilters = () => { try { localStorage.setItem("hl_filters", JSON.stringify(filters)); } catch {} };
+const words = t => " " + String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") + " ";
+
+function levelOf(title) {
+  const t = words(title);
+  // "Product manager" is a job, not a level: only count "manager" when the title has no other level word.
+  for (const [key, label, ws] of LEVEL_WORDS) if (ws.some(w => w !== "manager" && t.includes(` ${w} `))) return label;
+  return "Not stated";
+}
+function placesOf(loc) {
+  return [...new Set(String(loc || "").split(/[,;|/()·]+|\s[-–]\s/).map(x => x.trim().replace(/^remote[:\s-]*/i, "").trim())
+    .filter(x => x.length > 1 && !/^(any|anywhere|remote|n\/?a|location not stated|multiple locations)$/i.test(x)))];
+}
+function enrich(r) {
+  const j = r.jobs || {};
+  const pick = (/title matches "([^"]+)"/.exec(r.why || "") || [])[1];
+  return { ...r, f: {
+    company: j.company || "Unknown", mode: MODE_LABEL[j.mode] || "Not stated", level: levelOf(j.title), pick: pick ? pick.charAt(0).toUpperCase() + pick.slice(1) : "Other",
+    place: placesOf(j.location), status: STATUS_LABEL[tracking[r.job_url] || ""] || "Not tracked yet",
+    age: j.first_seen ? (Date.now() - new Date(j.first_seen)) / 864e5 : 999, text: words(`${j.title} ${j.company} ${j.location}`) } };
+}
+function passes(r, skip) {
+  const f = r.f;
+  if (filters.q && !words(filters.q).trim().split(" ").every(w => f.text.includes(w))) return false;
+  if (filters.posted && f.age > Number(filters.posted)) return false;
+  if (filters.min && (r.score ?? 0) < Number(filters.min)) return false;
+  for (const k of FILTER_KEYS) {
+    if (k === skip || !filters[k].length) continue;
+    const v = f[k];
+    if (Array.isArray(v) ? !v.some(x => filters[k].includes(x)) : !filters[k].includes(v)) return false;
+  }
+  return true;
+}
+
 async function renderList() {
   document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("primary", b.dataset.tab === tab));
-  let rows;
   if (tab === "new") {
-    const { data } = await sb.from("matches").select("job_url,score,why,created_at,jobs(title,company,location,mode,open)").order("score", { ascending: false }).limit(300);
+    const { data } = await sb.from("matches").select("job_url,score,why,created_at,jobs(title,company,location,mode,open,first_seen)").order("score", { ascending: false }).limit(1000);
     rows = (data || []).filter(r => r.jobs?.open && tracking[r.job_url] !== "not_relevant");
   } else {
     const urls = Object.keys(tracking).filter(u => tracking[u] && tracking[u] !== "not_relevant");
-    const { data } = urls.length ? await sb.from("jobs").select("url,title,company,location,mode,open").in("url", urls) : { data: [] };
+    const { data } = urls.length ? await sb.from("jobs").select("url,title,company,location,mode,open,first_seen").in("url", urls) : { data: [] };
     rows = (data || []).map(j => ({ job_url: j.url, jobs: j, why: j.open ? "" : "This posting has closed." }));
   }
-  $("n").textContent = rows.length;
-  $("nsub").textContent = tab === "new" ? "open jobs match your picks" : "jobs you're tracking";
-  $("list").innerHTML = rows.length ? `<div class="jobs">${rows.map(r => `<article class="job"><div><h3><a href="${esc(r.job_url)}" target="_blank" rel="noopener">${esc(r.jobs?.title)}</a></h3>
-    <div class="where"><strong>${esc(r.jobs?.company)}</strong>${r.jobs?.location ? `, ${esc(r.jobs.location)}` : ""}${r.jobs?.mode && r.jobs.mode !== "unknown" && !String(r.jobs.location || "").toLowerCase().includes(r.jobs.mode) ? ` (${esc(r.jobs.mode)})` : ""}</div></div>
+  rows = rows.map(enrich);
+  drawList();
+}
+
+// Each dropdown lists what's in the matches, with how many each would show given the other filters.
+function drawFilters() {
+  $("filters").hidden = rows.length < 2;
+  $("f_q").value = filters.q; $("f_posted").value = filters.posted; $("f_min").value = filters.min; $("f_sort").value = filters.sort;
+  $("f_min").hidden = tab !== "new";
+  const order = { mode: ["Remote", "Hybrid", "On-site", "Not stated"], level: LEVEL_WORDS.map(x => x[1]).concat("Not stated"), status: Object.values(STATUS_LABEL) };
+  document.querySelectorAll(".fdrop").forEach(d => {
+    const k = d.dataset.key, counts = new Map();
+    rows.filter(r => passes(r, k)).forEach(r => [].concat(r.f[k]).forEach(v => counts.set(v, (counts.get(v) || 0) + 1)));
+    filters[k].forEach(v => counts.has(v) || counts.set(v, 0)); // keep ticked options visible
+    let opts = [...counts.entries()];
+    opts.sort(order[k] ? (a, b) => order[k].indexOf(a[0]) - order[k].indexOf(b[0]) : (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    if (k === "place") opts = opts.slice(0, 60);
+    const n = filters[k].length;
+    d.querySelector("summary").innerHTML = `${esc(d.querySelector("summary").dataset.label ||= d.querySelector("summary").textContent)}${n ? ` <span class="fn">${n}</span>` : ""}`;
+    d.classList.toggle("on", n > 0);
+    // A filter shows whenever the matches differ on it, so buttons don't jump around as you narrow.
+    d.hidden = new Set(rows.flatMap(r => [].concat(r.f[k]))).size < 2 && !n;
+    const panel = d.querySelector(".fpanel"), find = panel.querySelector(".ffind")?.value || "";
+    panel.innerHTML = (opts.length > 8 ? `<input type="search" class="ffind" placeholder="Find…" aria-label="Find in list" value="${esc(find)}">` : "") +
+      `<div class="fopts">${opts.map(([v, c]) => `<label class="chk fopt" data-v="${esc(v.toLowerCase())}"><input type="checkbox" value="${esc(v)}" ${filters[k].includes(v) ? "checked" : ""}><span>${esc(v)}</span><em>${c}</em></label>`).join("")}</div>` +
+      (n ? `<button type="button" class="link fnone">Clear</button>` : "");
+    if (find) panel.querySelectorAll(".fopt").forEach(o => o.hidden = !o.dataset.v.includes(find.toLowerCase()));
+  });
+  const active = filters.q || filters.posted || filters.min || FILTER_KEYS.some(k => filters[k].length);
+  $("f_clear").hidden = !active;
+}
+
+function drawList() {
+  drawFilters();
+  let shown = rows.filter(r => passes(r));
+  const by = { score: (a, b) => (b.score ?? 0) - (a.score ?? 0), new: (a, b) => a.f.age - b.f.age, company: (a, b) => a.f.company.localeCompare(b.f.company) || (b.score ?? 0) - (a.score ?? 0) }[filters.sort] || (() => 0);
+  shown = shown.sort(by);
+  const filtered = shown.length !== rows.length;
+  $("n").textContent = shown.length;
+  $("nsub").textContent = filtered ? `of ${rows.length} ${tab === "new" ? "matches" : "tracked jobs"}` : tab === "new" ? "open jobs match your picks" : "jobs you're tracking";
+  $("list").innerHTML = shown.length ? `<div class="jobs">${shown.map(r => `<article class="job"><div><h3><a href="${esc(r.job_url)}" target="_blank" rel="noopener">${esc(r.jobs?.title)}</a></h3>
+    <div class="where"><strong>${esc(r.jobs?.company)}</strong>${r.jobs?.location ? `, ${esc(r.jobs.location)}` : ""}${r.jobs?.mode && r.jobs.mode !== "unknown" && !String(r.jobs.location || "").toLowerCase().includes(r.jobs.mode) ? ` (${esc(r.jobs.mode)})` : ""}${r.f.age < 1 ? ` <span class="tag">New today</span>` : r.f.age < 999 ? ` <span class="age">· found ${Math.floor(r.f.age)} day${Math.floor(r.f.age) === 1 ? "" : "s"} ago</span>` : ""}</div></div>
     ${r.score != null ? `<div class="score">${r.score}%<small>match</small></div><div class="meter" aria-hidden="true"><i style="width:${Math.min(100, r.score)}%"></i></div>` : "<div></div>"}
     <div class="foot"><span class="why">${esc(r.why)}</span>
     <select data-url="${esc(r.job_url)}" aria-label="Track this job">${STATUSES.map(([v, l]) => `<option value="${v}" ${tracking[r.job_url] === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></article>`).join("")}</div>`
+    : filtered ? `<div class="jobs empty"><b>No matches with these filters</b>Remove a filter or <button type="button" class="link" data-clear>clear all filters</button> to see every match.</div>`
     : `<div class="jobs empty">${tab === "new"
       ? (profile.titles?.length ? "<b>No matches yet</b>New jobs are collected every morning. If this stays empty for a few days, add more titles or places to your picks." : "<b>Tell us what you're looking for</b>Add your job titles under Your picks and save. Matches start with the next morning check.")
       : "<b>Nothing tracked yet</b>Use the Track menu on any match to save it or mark it applied."}</div>`;
 }
+
+function clearFilters() { filters = Object.assign(blankFilters(), { sort: filters.sort }); keepFilters(); drawList(); }
+let qTimer;
+$("f_q").addEventListener("input", e => { clearTimeout(qTimer); qTimer = setTimeout(() => { filters.q = e.target.value.trim(); keepFilters(); drawList(); }, 150); });
+$("f_posted").onchange = e => { filters.posted = e.target.value; keepFilters(); drawList(); };
+$("f_min").onchange = e => { filters.min = e.target.value; keepFilters(); drawList(); };
+$("f_sort").onchange = e => { filters.sort = e.target.value; keepFilters(); drawList(); };
+$("f_clear").onclick = clearFilters;
+$("list").addEventListener("click", e => { if (e.target.closest("[data-clear]")) clearFilters(); });
+$("fbar").addEventListener("change", e => {
+  const box = e.target.closest(".fdrop"); if (!box || e.target.type !== "checkbox") return;
+  const k = box.dataset.key, v = e.target.value;
+  filters[k] = e.target.checked ? [...new Set([...filters[k], v])] : filters[k].filter(x => x !== v);
+  keepFilters(); drawList(); box.open = true;
+});
+$("fbar").addEventListener("click", e => { const b = e.target.closest(".fnone"); if (b) { const d = b.closest(".fdrop"); filters[d.dataset.key] = []; keepFilters(); drawList(); d.open = true; } });
+$("fbar").addEventListener("input", e => {
+  if (!e.target.classList.contains("ffind")) return;
+  const q = e.target.value.toLowerCase();
+  e.target.closest(".fpanel").querySelectorAll(".fopt").forEach(o => o.hidden = !o.dataset.v.includes(q));
+});
+// One dropdown open at a time; a click elsewhere or Escape closes it.
+document.addEventListener("toggle", e => { if (e.target.matches?.(".fdrop") && e.target.open) document.querySelectorAll(".fdrop[open]").forEach(d => d !== e.target && (d.open = false)); }, true);
+document.addEventListener("click", e => { if (!e.target.closest(".fdrop")) document.querySelectorAll(".fdrop[open]").forEach(d => d.open = false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".fdrop[open]").forEach(d => { d.open = false; d.querySelector("summary").focus(); }); });
 
 $("list").onchange = async e => {
   const s = e.target.closest("select[data-url]"); if (!s) return;
@@ -210,7 +317,9 @@ $("list").onchange = async e => {
   if (status) await sb.from("tracking").upsert({ user_id: user.id, job_url: url, status, updated_at: new Date().toISOString() });
   else await sb.from("tracking").delete().eq("user_id", user.id).eq("job_url", url);
   tracking[url] = status;
-  if (status === "not_relevant") renderList();
+  if (status === "not_relevant") return renderList();
+  const r = rows.find(x => x.job_url === url); if (r) r.f.status = STATUS_LABEL[status || ""];
+  drawFilters();
 };
 $("resetForm").onsubmit = async e => {
   e.preventDefault();
