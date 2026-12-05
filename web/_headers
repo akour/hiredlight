@@ -1,0 +1,3 @@
+# Cloudflare Pages: always check for a newer page, style or script, so a change shows up on the next load.
+/*
+  Cache-Control: no-cache

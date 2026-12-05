@@ -111,14 +111,28 @@ select.blank{field-sizing:content;appearance:none;-webkit-appearance:none;cursor
 .stack{display:grid;gap:16px}
 .narrow{max-width:420px}
 
-/* Account: sign in */
-.auth{max-width:420px;margin:7vh auto 0}
-.auth h1{font-size:clamp(30px,4vw,40px);margin:0 0 6px}
-.auth .panel{margin-top:20px}
-.auth .primary{width:100%}
-.or{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:13px;margin:16px 0 0}
-.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
-.carry{background:var(--lampSoft);border-radius:8px;padding:10px 12px;font-size:14px;margin-top:16px}
+/* Account: sign in, create account, reset (the familiar centered card) */
+.auth{max-width:400px;margin:6vh auto 0}
+.authcard{padding:32px 28px 28px;border-radius:14px}
+.authcard h1{font-size:26px;line-height:1.2;margin:0 0 6px;letter-spacing:-.015em}
+.authcard .lead{margin:0 0 4px;font-size:15px}
+.authcard label{margin:18px 0 6px}
+.labelrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.labelrow label{margin-bottom:6px}
+.small{font-size:14px;color:var(--mute)}
+.pwbox{position:relative}
+.pwbox input{padding-right:64px}
+.pwbox .show{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:34px;padding:4px 12px;border:0;font-size:13px;font-weight:600;color:var(--mute);border-radius:6px}
+.pwbox .show:hover{color:var(--ink)}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.wide{width:100%;margin-top:22px;border-radius:8px;min-height:46px;font-size:16px}
+.wide:disabled{opacity:.6;cursor:progress}
+.legalnote{font-size:13px;color:var(--mute);margin:16px 0 0;text-align:center}
+.switch{text-align:center;font-size:15px;color:var(--mute);margin:20px 0 0}
+.switch a{color:var(--ink);font-weight:600}
+.carry{background:var(--lampSoft);border-radius:8px;padding:10px 12px;font-size:14px;margin-top:14px}
+#sentBox .lead{font-size:16px;margin:8px 0 12px}
+@media(max-width:480px){.auth{margin-top:2vh}.authcard{padding:24px 18px}}
 
 /* Account: matches */
 .picks summary{cursor:pointer;list-style:none;display:inline-block;margin-top:12px;font-size:14px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px}

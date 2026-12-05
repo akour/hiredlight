@@ -1,43 +1,85 @@
 {
 const STATUSES = [["", "Track…"], ["saved", "Saved"], ["applied", "Applied"], ["interviewing", "Interviewing"], ["offer", "Offer"], ["hired", "Hired"], ["rejected", "Rejected"], ["not_relevant", "Not relevant"]];
-let user = null, settings = {}, profile = {}, tracking = {}, tab = "new", signup = location.hash === "#signup";
+let user = null, settings = {}, profile = {}, tracking = {}, tab = "new";
 // An invite link signs the person in without a password: ask them to choose one first.
 const fromInvite = /type=invite/.test(location.hash);
 const LEVELS = { entry: "entry", mid: "mid", senior: "senior", lead: "lead", director: "director" };
-const say = (id, text, bad) => { $(id).textContent = text || ""; $(id).classList.toggle("err", !!bad); };
+const say = (el, text, bad) => { el = typeof el === "string" ? $(el) : el; el.textContent = text || ""; el.classList.toggle("err", !!bad); };
 
 for (let h = 0; h < 24; h++) $("email_hour").insertAdjacentHTML("beforeend", `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`);
 
-function showAuth() {
-  $("auth").hidden = false; $("appView").hidden = true;
-  const carried = takePicksFromSignup();
-  $("authTitle").textContent = signup ? "Create your account" : "Sign in";
-  $("authSub").textContent = signup ? "One minute, then your first matches arrive with the next morning check." : "Welcome back.";
-  $("authBtn").textContent = signup ? "Create account" : "Sign in";
-  $("pw").autocomplete = signup ? "new-password" : "current-password";
-  $("switch").textContent = signup ? "I already have an account" : "Create an account";
-  $("forgot").hidden = signup;
-  $("carry").hidden = !carried;
-  if (carried) $("carry").innerHTML = `Your picks are saved: <b>${esc(carried.title.trim())}</b> jobs${carried.where?.trim() ? ` in <b>${esc(carried.where.trim())}</b>` : ""}${carried.level ? `, <b>${esc(carried.level)}</b> level` : ""}. ${signup ? "Create an account" : "Sign in"} to start.`;
-  $("topnav").innerHTML = signup ? `<a class="btn" href="app.html" id="toSignin">Sign in</a>` : "";
-  $("toSignin")?.addEventListener("click", e => { e.preventDefault(); signup = false; showAuth(); });
+// Sign in, create account, forgot password and "check your email" are four screens of one card, picked by the URL hash.
+const MODES = ["signin", "signup", "forgot", "sent"];
+const modeFromHash = () => { const h = location.hash.replace("#", ""); return MODES.includes(h) ? h : "signin"; };
+function friendly(error) {
+  const m = String(error?.message || error || "");
+  if (/invalid login credentials/i.test(m)) return "That email and password don't match. Try again, or reset your password.";
+  if (/email not confirmed/i.test(m)) return "Confirm your email first: open the link we sent you, then sign in.";
+  if (/already registered|already been registered/i.test(m)) return "There's already an account with this email. Sign in instead.";
+  if (/password should be at least/i.test(m)) return "Use a password with at least 8 characters.";
+  if (/rate limit|too many/i.test(m)) return "Too many tries. Wait a minute, then try again.";
+  return m || "Something went wrong. Try again.";
 }
+function showAuth() {
+  if (user) return;
+  const mode = modeFromHash();
+  $("auth").hidden = false; $("appView").hidden = true; $("topnav").innerHTML = "";
+  document.querySelectorAll("#auth [data-mode]").forEach(el => el.hidden = el.dataset.mode !== mode);
+  document.querySelectorAll("#auth .switch").forEach(el => el.hidden = !el.dataset.for.split(" ").includes(mode));
+  const carried = takePicksFromSignup();
+  document.querySelectorAll("[data-carry]").forEach(el => {
+    el.hidden = !carried;
+    if (carried) el.innerHTML = `Your picks are saved: <b>${esc(carried.title.trim())}</b> jobs${carried.where?.trim() ? ` in <b>${esc(carried.where.trim())}</b>` : ""}${carried.level ? `, <b>${esc(carried.level)}</b> level` : ""}.`;
+  });
+  if (settings.trial_enabled !== undefined) $("su_sub").textContent = settings.trial_enabled && !settings.trial_card_required ? `Free for ${settings.trial_days} days. No card needed.` : "Free to start. No card needed.";
+  document.title = { signin: "Sign in", signup: "Create your account", forgot: "Reset your password", sent: "Check your email" }[mode] + " · Hiredlight";
+  const first = document.querySelector(`#auth [data-mode="${mode}"] input`);
+  if (first && !first.value) setTimeout(() => first.focus(), 0);
+}
+window.addEventListener("hashchange", () => { if (!user) { document.querySelectorAll("#auth .msg").forEach(m => say(m, "")); showAuth(); } });
+document.querySelectorAll("#auth .show").forEach(b => b.onclick = () => {
+  const i = b.previousElementSibling, hidden = i.type === "password";
+  i.type = hidden ? "text" : "password"; b.textContent = hidden ? "Hide" : "Show"; b.setAttribute("aria-label", hidden ? "Hide password" : "Show password");
+});
+const busy = (form, on, label) => { const b = form.querySelector(".primary"); b.disabled = on; if (label) b.textContent = label; };
+const formMsg = form => form.querySelector(".msg");
+const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
-$("switch").onclick = () => { signup = !signup; showAuth(); };
-$("google").onclick = () => sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
-$("forgot").onclick = async () => {
-  const email = $("email").value.trim(); if (!email) { say("authMsg", "Type your email first, then choose Forgot password.", true); return; }
+$("signinForm").onsubmit = async e => {
+  e.preventDefault(); const f = e.target;
+  const email = $("si_email").value.trim(), password = $("si_pw").value;
+  if (!validEmail(email)) return say(formMsg(f), "Enter the email you signed up with.", true);
+  if (!password) return say(formMsg(f), "Enter your password.", true);
+  busy(f, true, "Signing in…");
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  busy(f, false, "Sign in");
+  say(formMsg(f), error ? friendly(error) : "", !!error);
+};
+$("signupForm").onsubmit = async e => {
+  e.preventDefault(); const f = e.target;
+  const email = $("su_email").value.trim(), password = $("su_pw").value;
+  if (!validEmail(email)) return say(formMsg(f), "Enter a valid email address.", true);
+  if (password.length < 8) return say(formMsg(f), "Use a password with at least 8 characters.", true);
+  busy(f, true, "Creating account…");
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+  busy(f, false, "Create account");
+  if (error) return say(formMsg(f), friendly(error), true);
+  if (data?.user && !data.user.identities?.length) return say(formMsg(f), "There's already an account with this email. Sign in instead, or reset your password.", true);
+  if (!data?.session) { $("sentText").innerHTML = `We sent a confirmation link to <b>${esc(email)}</b>. Open it to finish creating your account.`; location.hash = "sent"; }
+};
+$("forgotForm").onsubmit = async e => {
+  e.preventDefault(); const f = e.target;
+  const email = $("fp_email").value.trim();
+  if (!validEmail(email)) return say(formMsg(f), "Enter the email you signed up with.", true);
+  busy(f, true, "Sending…");
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-  say("authMsg", error ? error.message : "Check your inbox for a reset link.", !!error);
+  busy(f, false, "Send reset link");
+  if (error) return say(formMsg(f), friendly(error), true);
+  $("sentText").innerHTML = `If there's an account for <b>${esc(email)}</b>, we sent it a link to choose a new password.`;
+  location.hash = "sent";
 };
-$("authForm").onsubmit = async e => {
-  e.preventDefault();
-  const email = $("email").value.trim(), password = $("pw").value;
-  const { error } = signup
-    ? await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } })
-    : await sb.auth.signInWithPassword({ email, password });
-  say("authMsg", error ? error.message : signup ? "Check your inbox to confirm your email, then sign in." : "", !!error);
-};
+// Carry the typed email between screens so nobody types it twice.
+["si_email", "su_email", "fp_email"].forEach(id => $(id).addEventListener("input", e => ["si_email", "su_email", "fp_email"].forEach(o => { if (o !== id) $(o).value = e.target.value; })));
 
 async function loadAll() {
   settings = await loadSettings();
@@ -168,6 +210,7 @@ document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b
 
 if (!sb) notReady($("main"));
 else {
+  loadSettings().then(s => { if (!user) { settings = s; showAuth(); } });
   sb.auth.onAuthStateChange(async (event, session) => {
     if (event === "PASSWORD_RECOVERY" || (fromInvite && session && $("reset").dataset.done !== "1")) {
       $("reset").dataset.done = "1"; $("reset").hidden = false;
@@ -176,7 +219,8 @@ else {
     if (session?.user && session.user.id !== user?.id) {
       user = session.user; $("auth").hidden = true; $("appView").hidden = !$("reset").hidden;
       $("topnav").innerHTML = `<span class="muted">${esc(user.email)}</span><button type="button" id="out">Sign out</button>`;
-      $("out").onclick = () => sb.auth.signOut();
+      $("out").onclick = async () => { await sb.auth.signOut(); location.hash = "signin"; };
+      if (MODES.includes(location.hash.replace("#", ""))) history.replaceState(null, "", location.pathname);
       loadAll();
     } else if (!session) { user = null; showAuth(); }
   });
