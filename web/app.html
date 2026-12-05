@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hiredlight</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div class="wrap">
@@ -60,16 +60,6 @@
         <p class="sentence" id="sentence"></p>
         <button type="button" class="link editpicks" id="editPicks" aria-controls="picks" aria-expanded="false">Edit picks</button>
       </div>
-      <aside class="apphead-side">
-        <div class="mini" id="billingBox"></div>
-        <div class="mini">
-          <span class="mini-k">Resume</span>
-          <span id="resumeName" class="mini-v">No resume uploaded.</span>
-          <label for="resume" class="link mini-a">Upload</label>
-          <input type="file" id="resume" hidden accept=".pdf,.docx,.txt,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
-          <p class="msg" id="resumeMsg"></p>
-        </div>
-      </aside>
     </div>
 
     <form id="picks" class="panel picksform" autocomplete="off" hidden>
@@ -80,13 +70,11 @@
           <select id="seniority"><option value="">Any level</option><option value="entry">Entry</option><option value="mid">Mid</option><option value="senior">Senior</option><option value="lead">Lead or manager</option><option value="director">Director and above</option></select></div>
         <div><label for="include_words">Must mention (optional)</label><input type="text" id="include_words" placeholder="python, fintech"></div>
         <div><label for="exclude_words">Never show (optional)</label><input type="text" id="exclude_words" placeholder="intern, contract"></div>
-        <div><label for="alert_channel">Send matches by</label>
-          <select id="alert_channel"><option value="both">Email and website</option><option value="email">Email only</option><option value="web">Website only</option></select></div>
-        <div><label for="email_hour">Email time (your local time)</label><select id="email_hour"></select></div>
-        <div class="pf-checks"><label class="chk"><input type="checkbox" id="remote_only"> Remote only</label><label class="chk"><input type="checkbox" id="emails_paused"> Pause emails</label></div>
+        <div class="pf-checks"><label class="chk"><input type="checkbox" id="remote_only"> Remote only</label></div>
       </div>
       <div class="row" style="margin-top:18px"><button class="primary">Save picks</button><button type="button" id="picksCancel">Cancel</button></div>
       <p class="msg" id="picksMsg"></p>
+      <p class="muted" style="font-size:13px;margin:10px 0 0">How and when matches are emailed is on your <a href="account.html#alerts">Account</a> page.</p>
     </form>
 
     <div class="toolbar" id="toolbar">
@@ -117,9 +105,9 @@
   </section>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=8"></script>
-<script src="common.js?v=8"></script>
-<script src="app.js?v=8"></script>
-<script src="legal.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="common.js?v=9"></script>
+<script src="app.js?v=9"></script>
+<script src="legal.js?v=9"></script>
 </body>
 </html>

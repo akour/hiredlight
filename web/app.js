@@ -8,7 +8,6 @@ const fromInvite = /type=invite/.test(location.hash);
 const LEVELS = { entry: "entry", mid: "mid", senior: "senior", lead: "lead", director: "director" };
 const say = (el, text, bad) => { el = typeof el === "string" ? $(el) : el; el.textContent = text || ""; el.classList.toggle("err", !!bad); };
 
-for (let h = 0; h < 24; h++) $("email_hour").insertAdjacentHTML("beforeend", `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`);
 
 // Sign in, create account, forgot password and "check your email" are four screens of one card, picked by the URL hash.
 const MODES = ["signin", "forgot", "sent"];
@@ -135,26 +134,14 @@ function fillPicks() {
   $("seniority").value = profile.seniority || "";
   $("include_words").value = (profile.include_words || []).join(", ");
   $("exclude_words").value = (profile.exclude_words || []).join(", ");
-  $("alert_channel").value = profile.alert_channel || "both";
-  $("email_hour").value = profile.email_hour ?? 8;
-  $("emails_paused").checked = !!profile.emails_paused;
-  $("resumeName").textContent = profile.resume_name ? `Uploaded: ${profile.resume_name}` : "No resume uploaded.";
 }
 
 function renderAccess(sub) {
-  const created = new Date(profile.created_at || Date.now());
-  const trialEnds = new Date(created.getTime() + Number(settings.trial_days || 0) * 864e5);
-  let text, paid = sub && ["active", "on_trial"].includes(sub.status);
-  if (paid) text = sub.status === "active" ? "You're on the full plan." : `You're on a trial until ${new Date(sub.trial_ends_at).toLocaleDateString()}.`;
-  else if (settings.trial_enabled && !settings.trial_card_required && trialEnds > new Date()) text = `Free trial: full access until ${trialEnds.toLocaleDateString()}.`;
-  else if (settings.free_tier_enabled) text = `Free plan: your top ${settings.free_tier_daily_matches} matches a day. Upgrade for all of them.`;
-  else text = "Subscribe to start getting matches.";
-  $("access").textContent = `${pricingLines(settings).join(". ")}. New jobs are collected every morning.`;
-  $("billingBox").innerHTML = `<span class="mini-k">Plan</span><span class="mini-v">${esc(text.replace(/ Upgrade for all of them\.$/, ""))}</span>
-    ${sub?.provider_customer_id ? `<button type="button" class="link mini-a" id="portal">Manage billing</button>` : sub?.status === "active" ? "" : `<button type="button" class="link mini-a up" id="checkout">Upgrade, ${money(settings.price_monthly_usd)}/month</button>`}<p class="msg" id="billMsg"></p>`;
-  const go = a => billing(a).catch(e => $("billMsg").textContent = e.message);
-  $("checkout")?.addEventListener("click", () => go("checkout"));
-  $("portal")?.addEventListener("click", () => go("portal"));
+  const plan = planStatus(profile, sub, settings);
+  appNav("matches", plan);
+  $("access").innerHTML = plan.key === "free"
+    ? `Free plan: you see your top ${esc(settings.free_tier_daily_matches)} matches a day. <a href="account.html#plan">Get every match</a>.`
+    : "New jobs are collected every morning.";
 }
 
 function togglePicks(open) {
@@ -171,24 +158,13 @@ $("picks").onsubmit = async e => {
   const titles = list($("titles").value);
   if (!titles.length) { say("picksMsg", "Add at least one job title.", true); return; }
   const patch = { titles, locations: list($("locations").value), remote_only: $("remote_only").checked, seniority: $("seniority").value,
-    include_words: list($("include_words").value), exclude_words: list($("exclude_words").value), alert_channel: $("alert_channel").value,
-    email_hour: Number($("email_hour").value), emails_paused: $("emails_paused").checked,
+    include_words: list($("include_words").value), exclude_words: list($("exclude_words").value),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", updated_at: new Date().toISOString() };
   const { error } = await sb.from("profiles").update(patch).eq("user_id", user.id);
   say("picksMsg", error ? error.message : "Saved. New matches arrive with the next morning check.", !!error);
   if (!error) { Object.assign(profile, patch); $("sentence").innerHTML = sentence(); togglePicks(false); await findNow(true); say("picksMsg", ""); }
 };
 
-$("resume").onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  if (f.size > 5 * 1024 * 1024) { $("resumeMsg").textContent = "That file is over 5 MB."; return; }
-  if (!/\.(pdf|docx|txt)$/i.test(f.name)) { $("resumeMsg").textContent = "Use a PDF, DOCX or TXT file."; return; }
-  const path = `${user.id}/resume.${f.name.split(".").pop().toLowerCase()}`;
-  const { error } = await sb.storage.from("resumes").upload(path, f, { upsert: true, contentType: f.type || "text/plain" });
-  if (error) { $("resumeMsg").textContent = error.message; return; }
-  await sb.from("profiles").update({ resume_path: path, resume_name: f.name }).eq("user_id", user.id);
-  $("resumeName").textContent = `Uploaded: ${f.name}`; $("resumeMsg").textContent = "Saved privately. Only you can open it.";
-};
 
 // ---------- Matches list + filters ----------
 // All matches load once; filters, search and sort then work instantly in the page.
@@ -370,8 +346,7 @@ else {
     }
     if (session?.user && session.user.id !== user?.id) {
       user = session.user; $("auth").hidden = true; $("appView").hidden = !$("reset").hidden;
-      $("topnav").innerHTML = `<span class="muted">${esc(user.email)}</span><button type="button" id="out">Sign out</button>`;
-      $("out").onclick = async () => { await sb.auth.signOut(); location.hash = "signin"; };
+      appNav("matches");
       if (MODES.includes(location.hash.replace("#", ""))) history.replaceState(null, "", location.pathname);
       loadAll();
     } else if (!session) { user = null; showAuth(); }

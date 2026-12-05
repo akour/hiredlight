@@ -25,6 +25,31 @@ function pricingLines(s) {
   return out;
 }
 
+// Where the person stands: trial, free plan or full plan. Used by the header badge and the Account page.
+function planStatus(profile, sub, s) {
+  const now = new Date(), day = 864e5;
+  const trialEnds = new Date(new Date(profile?.created_at || now).getTime() + Number(s.trial_days || 0) * day);
+  if (sub?.status === "active") return { key: "full", badge: "Full plan", text: "You're on the full plan: every match, every day." };
+  if (sub?.status === "past_due") return { key: "full", badge: "Payment due", text: "Your last payment didn't go through. Update your card to keep full access." };
+  if (sub?.status === "on_trial" && sub.trial_ends_at) {
+    const left = Math.max(0, Math.ceil((new Date(sub.trial_ends_at) - now) / day));
+    return { key: "trial", badge: `Trial, ${left} day${left === 1 ? "" : "s"} left`, text: `You're on a free trial until ${new Date(sub.trial_ends_at).toLocaleDateString()}: every match, every day.` };
+  }
+  if (s.trial_enabled && !s.trial_card_required && trialEnds > now) {
+    const left = Math.max(1, Math.ceil((trialEnds - now) / day));
+    return { key: "trial", badge: `Trial, ${left} day${left === 1 ? "" : "s"} left`, text: `You're on a free trial until ${trialEnds.toLocaleDateString()}: every match, every day.` };
+  }
+  if (s.free_tier_enabled) return { key: "free", badge: "Free plan", text: `You're on the free plan: your top ${s.free_tier_daily_matches} matches a day.` };
+  return { key: "none", badge: "No plan", text: "Subscribe to start getting matches." };
+}
+
+// Header for signed-in pages: Matches and Account, with the plan as a small badge.
+function appNav(active, plan) {
+  const nav = $("topnav"); if (!nav) return;
+  nav.innerHTML = `<a href="app.html" class="navlink${active === "matches" ? " cur" : ""}"${active === "matches" ? ' aria-current="page"' : ""}>Matches</a>
+    <a href="account.html" class="navlink${active === "account" ? " cur" : ""}"${active === "account" ? ' aria-current="page"' : ""}>Account${plan ? ` <span class="badge ${plan.key}">${esc(plan.badge)}</span>` : ""}</a>`;
+}
+
 // Picks chosen before signing in (the Get started flow, or the home page sentence) ride along to the account.
 // Shape: { titles, locations, remote_only, seniority, exclude_words, alert_channel, email_hour, at }
 function normalizePicks(p) {

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Account · Hiredlight</title>
+<link rel="stylesheet" href="style.css?v=9">
+</head>
+<body>
+<div class="wrap">
+  <header><a class="logo" href="./"><i></i>Hiredlight</a><nav id="topnav"></nav></header>
+
+  <main id="main" class="acctpage" hidden>
+    <h1>Account</h1>
+    <p class="muted" id="who"></p>
+
+    <section class="setrow" id="profile" aria-labelledby="h-profile">
+      <div class="setlabel"><h2 id="h-profile">Profile</h2><p>Your name appears in your match emails.</p></div>
+      <form class="setbody" id="profileForm" novalidate>
+        <label for="name" style="margin-top:0">Name</label><input type="text" id="name" autocomplete="name" maxlength="80">
+        <label for="email">Email</label><input type="email" id="email" readonly aria-describedby="emailNote">
+        <p class="hint" id="emailNote">To change your email, write to hired@sort3d.space.</p>
+        <div class="row" style="margin-top:16px"><button class="primary">Save profile</button><span class="msg" role="status"></span></div>
+      </form>
+    </section>
+
+    <section class="setrow" id="plan" aria-labelledby="h-plan">
+      <div class="setlabel"><h2 id="h-plan">Plan</h2><p>What you have now, and what full access includes.</p></div>
+      <div class="setbody">
+        <p class="planline"><span class="badge" id="planBadge"></span> <span id="planText"></span></p>
+        <ul class="planlist" id="planList"></ul>
+        <div class="row" id="planActions"></div>
+        <p class="msg" id="billMsg" role="status"></p>
+      </div>
+    </section>
+
+    <section class="setrow" id="alerts" aria-labelledby="h-alerts">
+      <div class="setlabel"><h2 id="h-alerts">Match emails</h2><p>How and when new matches reach you.</p></div>
+      <form class="setbody" id="alertsForm">
+        <label for="alert_channel" style="margin-top:0">Send matches by</label>
+        <select id="alert_channel"><option value="both">Email, and on the website</option><option value="email">Email only</option><option value="web">Website only</option></select>
+        <label for="email_hour">Email time</label>
+        <select id="email_hour"></select>
+        <p class="hint" id="tzNote"></p>
+        <label class="chk" style="margin-top:14px"><input type="checkbox" id="emails_paused"> Pause emails for now</label>
+        <div class="row" style="margin-top:16px"><button class="primary">Save email settings</button><span class="msg" role="status"></span></div>
+      </form>
+    </section>
+
+    <section class="setrow" id="resumeSec" aria-labelledby="h-resume">
+      <div class="setlabel"><h2 id="h-resume">Resume</h2><p>Kept private. Only you can open it.</p></div>
+      <div class="setbody">
+        <p id="resumeName" style="margin:0 0 12px">No resume uploaded.</p>
+        <div class="row">
+          <label for="resume" class="btn" id="resumeBtn">Upload a resume</label>
+          <input type="file" id="resume" hidden accept=".pdf,.docx,.txt,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+          <button type="button" id="resumeOpen" hidden>Open</button>
+          <button type="button" class="link" id="resumeRemove" hidden>Remove</button>
+        </div>
+        <p class="hint">PDF, DOCX or TXT, up to 5 MB.</p>
+        <p class="msg" id="resumeMsg" role="status"></p>
+      </div>
+    </section>
+
+    <section class="setrow" id="security" aria-labelledby="h-security">
+      <div class="setlabel"><h2 id="h-security">Password</h2><p>Choose a new password for signing in.</p></div>
+      <form class="setbody" id="pwForm" novalidate>
+        <label for="newpw" style="margin-top:0">New password</label>
+        <div class="pwbox"><input type="password" id="newpw" minlength="8" autocomplete="new-password" aria-describedby="pwHint"><button type="button" class="show" aria-label="Show password">Show</button></div>
+        <p class="hint" id="pwHint">At least 8 characters.</p>
+        <div class="row" style="margin-top:16px"><button class="primary">Change password</button><span class="msg" role="status"></span></div>
+      </form>
+    </section>
+
+    <section class="setrow" aria-labelledby="h-session">
+      <div class="setlabel"><h2 id="h-session">Sign out</h2><p>To delete your account and all your data, write to hired@sort3d.space.</p></div>
+      <div class="setbody"><button type="button" id="signout">Sign out</button></div>
+    </section>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js?v=9"></script>
+<script src="common.js?v=9"></script>
+<script src="account.js?v=9"></script>
+<script src="legal.js?v=9"></script>
+</body>
+</html>

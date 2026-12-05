@@ -336,3 +336,28 @@ select.track.set{border-color:var(--lamp);background:var(--lampSoft);color:var(-
   .pf-grid{grid-template-columns:minmax(0,1fr)}
   .pf-wide,.pf-checks{grid-column:auto}
 }
+
+/* ---------- Signed-in header ---------- */
+.navlink{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:500;text-decoration:none;color:var(--mute);padding:8px 12px;border-radius:999px;min-height:40px}
+.navlink:hover{color:var(--ink)}
+.navlink.cur{color:var(--ink);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--ink);white-space:nowrap}
+.badge.trial{background:var(--lampSoft);color:var(--lampInk)}
+.badge.full{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.pf-checks{grid-column:auto}
+
+/* ---------- Account page ---------- */
+.acctpage{max-width:880px}
+.acctpage h1{font-size:clamp(32px,4vw,44px);margin:12px 0 4px}
+.acctpage>.muted{margin:0 0 20px;font-size:15px}
+.setrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px 40px;padding:28px 0;border-top:1px solid var(--line)}
+.setlabel h2{font-size:18px;margin:0 0 4px}
+.setlabel p{margin:0;color:var(--mute);font-size:14px;max-width:32ch}
+.setbody{min-width:0}
+.setbody select,.setbody input[type=text],.setbody input[type=email]{max-width:420px}
+.setbody .pwbox{max-width:420px}
+.setbody input[readonly]{color:var(--mute);background:transparent}
+.setbody .row .msg{margin:0}
+.planline{margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.planlist{margin:0 0 16px;padding-left:18px;color:var(--mute);font-size:14px}
+@media(max-width:700px){.setrow{grid-template-columns:minmax(0,1fr);gap:14px}.setlabel p{max-width:none}header nav .navlink{padding:6px 10px;font-size:14px}}
