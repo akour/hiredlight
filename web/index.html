@@ -13,85 +13,150 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://hiredlight.sort3d.space/">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <script>/* Sign-in links (invites, email confirmations, resets) that land here belong to the account page. */
 if (/access_token=|error_description=/.test(location.hash)) location.replace("app.html" + location.hash);</script>
 </head>
 <body>
+<div class="topbar"><header>
+  <a class="logo" href="./"><i></i>Hiredlight</a>
+  <nav class="toplinks" aria-label="Sections"><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
+  <nav aria-label="Account"><a class="navlink" href="app.html">Sign in</a><a class="btn primary" href="start.html">Get started</a></nav>
+</header></div>
+
 <div class="wrap">
-  <header><a class="logo" href="./"><i></i>Hiredlight</a><nav><a class="btn" href="app.html">Sign in</a></nav></header>
-
-  <main>
-    <form id="ask" class="ask" autocomplete="off">
-      <span class="lamp" aria-hidden="true"></span>Send me new
-      <label for="q_title" hidden>Job title</label><input class="blank" id="q_title" placeholder="job title" required>
-      jobs in
-      <label for="q_where" hidden>Where</label><input class="blank" id="q_where" placeholder="anywhere">
-      at
-      <label for="q_level" hidden>Seniority</label><select class="blank" id="q_level"><option value="">any</option><option value="entry">entry</option><option value="mid">mid</option><option value="senior">senior</option><option value="lead">lead</option><option value="director">director</option></select>
-      level.
+<main>
+  <section class="hero">
+    <a class="eyebrow" href="#how"><i></i>Checking employers' career sites every morning</a>
+    <h1>The jobs you want, the morning they're posted.</h1>
+    <p class="sub">Pick the roles, places and level you're after. Hiredlight checks employers' own career sites every day and sends you only the new openings that match, each with the reason why.</p>
+    <form class="quick" id="ask" autocomplete="off">
+      <label for="q_title" hidden>What job are you looking for?</label>
+      <input type="text" id="q_title" placeholder="Job title, e.g. Product designer">
+      <button class="acc" type="submit">Get started free</button>
     </form>
-    <div class="askgo">
-      <button class="acc" form="ask" type="submit">Start my alerts</button>
-      <span class="fine" id="fine">Free for 7 days, no card needed. Then your top 3 matches a day free, or every match for $9 a month.</span>
-    </div>
-    <p class="lede">Every morning Hiredlight checks employers' career sites and sends you only the new openings that match what you picked. Any job, anywhere.</p>
+    <p class="fine" id="fine">Free for 7 days, no card needed. Then your top 3 matches a day free, or every match for $9 a month.</p>
 
-    <section class="split" aria-labelledby="how">
-      <div>
-        <h2 id="how">How it works</h2>
-        <ol class="steps">
-          <li><b>Pick the jobs you want</b><span>Titles, places or remote, seniority, words to include or avoid. Any job, anywhere.</span></li>
-          <li><b>We check every morning</b><span>Hiredlight reads employers' own career sites, so every link is the real, current posting.</span></li>
-          <li><b>Get only what's new</b><span>Matches arrive by email, on the site, or both, each with the reason it matched.</span></li>
-          <li><b>Track every application</b><span>Save jobs and move each one from applied to interviewing to offer.</span></li>
-        </ol>
+    <figure class="shot" aria-label="The Hiredlight matches page, with example jobs">
+      <div class="win">
+        <div class="win-bar"><b></b><b></b><b></b><span>hiredlight.sort3d.space</span></div>
+        <div class="win-body">
+          <div class="win-side" aria-hidden="true">
+            <span class="logo"><i></i>Hiredlight</span>
+            <a class="cur">Matches <span>128</span></a><a>Tracked <span>6</span></a><a>Account</a>
+          </div>
+          <div class="win-main">
+            <div class="win-head"><strong>Your matches</strong><span class="tag">14 new today</span></div>
+            <div class="win-chips"><span class="on">Remote</span><span>+ Company</span><span>+ Level</span><span>+ Posted</span></div>
+            <div class="win-row"><div class="sc hi" style="--p:96"><span>96</span></div><div><b>Senior Product Designer</b><small>Fieldstone · Remote · New today</small></div><span class="st">Track</span></div>
+            <div class="win-row"><div class="sc hi" style="--p:91"><span>91</span></div><div><b>Growth Marketing Manager</b><small>Northwind Labs · Dubai · found 1d ago</small></div><span class="st set">Saved</span></div>
+            <div class="win-row"><div class="sc hi" style="--p:88"><span>88</span></div><div><b>Data Analyst, Payments</b><small>Harbor Bank · London · found 2d ago</small></div><span class="st">Track</span></div>
+            <div class="win-row"><div class="sc mid" style="--p:82"><span>82</span></div><div><b>Product Manager, Platform</b><small>Quill · Berlin (hybrid) · found 3d ago</small></div><span class="st set">Applied</span></div>
+            <div class="win-row"><div class="sc mid" style="--p:77"><span>77</span></div><div><b>Frontend Engineer</b><small>Lumen Health · Remote (EU) · found 4d ago</small></div><span class="st">Track</span></div>
+          </div>
+        </div>
       </div>
-      <figure class="mail" style="margin:0" aria-label="Example of a morning email">
-        <div class="mail-top"><span><b>Hiredlight</b> hired@sort3d.space</span><span class="tag">Example</span></div>
-        <div class="mail-head"><strong>14 new matches, Sara</strong>Design, marketing and data jobs, checked against her picks this morning.</div>
-        <ul>
-          <li><span><b>Senior Product Designer</b><span class="muted">Fieldstone, Remote</span></span><em>92%</em></li>
-          <li><span><b>Growth Marketing Manager</b><span class="muted">Northwind Labs, Dubai</span></span><em>88%</em></li>
-          <li><span><b>Data Analyst, Payments</b><span class="muted">Harbor Bank, London</span></span><em>81%</em></li>
-        </ul>
-        <div class="mail-more">+11 more today on Hiredlight</div>
-      </figure>
-    </section>
+    </figure>
+  </section>
 
-    <section aria-label="Pricing" class="plans" id="plans">
-      <div class="plan"><h3>Free</h3><div class="amt">$0</div><ul><li>Your top 3 matches every day</li><li>Email, website or both</li><li>Track every application</li></ul></div>
-      <div class="plan main"><h3>Full</h3><div class="amt">$9 <small>a month</small></div><ul><li>Every match, every day</li><li>7-day free trial, no card needed</li><li>Cancel anytime</li></ul></div>
-    </section>
+  <section class="proof" aria-label="Where jobs come from">
+    <p>Jobs come straight from the hiring systems employers use</p>
+    <div class="wordmarks"><span>Greenhouse</span><span>Lever</span><span>Ashby</span><span>Workable</span><span>SmartRecruiters</span><span>Workday</span></div>
+  </section>
 
-    <p class="sources">Jobs come straight from employers' hiring systems (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday) and their career pages. No reposts, no stale listings.</p>
-  </main>
+  <section class="section" aria-labelledby="f-h">
+    <div class="sec-head"><p class="kicker">Why Hiredlight</p><h2 id="f-h">Fewer tabs. Better jobs. First in line.</h2><p>Stop refreshing job boards. Tell Hiredlight once what you want and let the right openings come to you.</p></div>
+    <div class="features">
+      <div class="feature"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg></div><h3>Any job, anywhere</h3><p>Any title, any city or remote, at the level you want. Not just tech.</p></div>
+      <div class="feature"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></svg></div><h3>Straight from employers</h3><p>Every link goes to the real posting on the company's own site. No reposts.</p></div>
+      <div class="feature"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div><h3>Only what's new</h3><p>You hear about a job once, the morning it appears, not again and again.</p></div>
+      <div class="feature"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div><h3>Every match explained</h3><p>A match score and the reason it fits, so you can decide in seconds.</p></div>
+      <div class="feature"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></div><h3>Email, website or both</h3><p>One short email at the hour you choose, and the full list on the site.</p></div>
+      <div class="feature"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></div><h3>Track every application</h3><p>Save jobs and move each one from applied to interviewing to offer.</p></div>
+    </div>
+  </section>
+
+  <section class="section" id="how" aria-labelledby="h-h">
+    <div class="sec-head"><p class="kicker">How it works</p><h2 id="h-h">Set it up in a minute</h2><p>Six quick questions, then Hiredlight does the checking for you.</p></div>
+    <ol class="howto">
+      <li><b>Pick the jobs you want</b><span>Titles, places or remote, and seniority. You see real matching jobs before you even sign up.</span></li>
+      <li><b>We check every morning</b><span>Hiredlight reads employers' career sites and their hiring systems, and scores each new opening against your picks.</span></li>
+      <li><b>Get only what's new</b><span>Your best matches arrive by email, with the full list on the site.</span>
+        <div class="mail" aria-label="Example of a morning email">
+          <div class="mail-top"><span><b>Hiredlight</b> · hired@sort3d.space</span><span>Example</span></div>
+          <div class="mail-head"><strong>14 new matches, Sara</strong>Checked against your picks this morning.</div>
+          <ul><li><span><b>Senior Product Designer</b><span class="muted">Fieldstone, Remote</span></span><em>96%</em></li><li><span><b>Growth Marketing Manager</b><span class="muted">Northwind Labs, Dubai</span></span><em>91%</em></li></ul>
+          <div class="mail-more">+12 more today on Hiredlight</div>
+        </div></li>
+    </ol>
+  </section>
+
+  <section class="section" id="pricing" aria-labelledby="p-h">
+    <div class="sec-head"><p class="kicker">Pricing</p><h2 id="p-h">Simple pricing, free to start</h2><p>Try everything free. Keep a free plan for as long as you like, or upgrade for every match.</p></div>
+    <div class="plans" id="plans">
+      <div class="plan"><h3>Free</h3><div class="amt">$0</div><p class="pdesc">For a light, steady stream.</p><ul><li>Your top 3 matches every day</li><li>Email, website or both</li><li>Track every application</li></ul><a class="btn" href="start.html">Start free</a></div>
+      <div class="plan main"><h3>Full <span class="badge trial">7-day free trial</span></h3><div class="amt">$9 <small>a month</small></div><p class="pdesc">For an active search.</p><ul><li>Every match, every day</li><li>Search, filters and sorting across all matches</li><li>No card needed for the trial</li><li>Cancel anytime</li></ul><a class="btn primary" href="start.html">Start your free trial</a></div>
+    </div>
+  </section>
+
+  <section class="section" id="faq" aria-labelledby="q-h">
+    <div class="sec-head"><p class="kicker">FAQ</p><h2 id="q-h">Questions, answered</h2></div>
+    <div class="faq">
+      <details><summary>Where do the jobs come from?</summary><p>From employers' own career pages and the hiring systems they use, such as Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Workday. We check them every morning, so every link is the real, current posting.</p></details>
+      <details><summary>How is this different from job board alerts?</summary><p>Job board alerts often repeat reposts and listings that closed weeks ago. Hiredlight only sends openings that are new on the employer's own site, ranks them against exactly what you picked, and tells you why each one matched.</p></details>
+      <details><summary>Which jobs and countries does it cover?</summary><p>Any job title, anywhere, in English. Choose cities, countries or remote. The list of employers we check keeps growing.</p></details>
+      <details><summary>Is it really free?</summary><p id="faqFree">Yes. You get every match free for 7 days, no card needed. After that you can keep your top 3 matches a day for free, or get every match for $9 a month.</p></details>
+      <details><summary>Can I cancel anytime?</summary><p>Yes. Cancel from your Account page whenever you like, and you keep access until the end of the period you paid for.</p></details>
+      <details><summary>What happens to my data?</summary><p>We use your picks only to find your matches, and we never sell your data. Your resume is stored privately and only you can open it. Read the <a href="privacy.html">privacy notice</a>.</p></details>
+    </div>
+  </section>
+
+  <section class="cta" aria-labelledby="c-h">
+    <h2 id="c-h">Be first to the jobs you want</h2>
+    <p>Tell Hiredlight what you're looking for. Your first matches show up straight away.</p>
+    <div class="row"><a class="btn acc lg" href="start.html">Get started free</a><a class="btn ghost lg" href="app.html">Sign in</a></div>
+  </section>
+</main>
 </div>
-<footer><span>© 2026 Hiredlight</span><a href="terms.html">Terms of service</a><a href="privacy.html">Privacy notice</a><a href="refunds.html">Refund policy</a><span>Contact: hired@sort3d.space</span></footer>
+
+<footer>
+  <div class="fin">
+    <div><a class="logo" href="./"><i></i>Hiredlight</a><p>New jobs you picked, straight from employers' career sites, every morning.</p></div>
+    <div><h4>Product</h4><ul><li><a href="#how">How it works</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li><li><a href="start.html">Get started</a></li></ul></div>
+    <div><h4>Account</h4><ul><li><a href="app.html">Sign in</a></li><li><a href="start.html">Create an account</a></li><li><a href="account.html">Account settings</a></li></ul></div>
+    <div><h4>Legal</h4><ul><li><a href="terms.html">Terms of service</a></li><li><a href="privacy.html">Privacy notice</a></li><li><a href="refunds.html">Refund policy</a></li></ul></div>
+  </div>
+  <div class="fbot"><span>© 2026 Hiredlight</span><a href="mailto:hired@sort3d.space">hired@sort3d.space</a></div>
+</footer>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=11"></script>
-<script src="common.js?v=11"></script>
+<script src="config.js?v=12"></script>
+<script src="common.js?v=12"></script>
 <script>
 (async () => {
-  const ask = $("ask"), title = $("q_title");
-  const glow = () => ask.classList.toggle("on", title.value.trim().length > 1);
-  title.addEventListener("input", glow);
-  ask.onsubmit = e => {
+  $("ask").onsubmit = e => {
     e.preventDefault();
-    savePicksForSignup({ title: title.value, where: $("q_where").value, level: $("q_level").value });
+    const title = $("q_title").value.trim();
+    if (title) savePicksForSignup({ title });
     location.href = "start.html";
   };
 
+  // Prices and plan details always follow the admin settings; the HTML above is only the fallback.
   const s = Object.assign({ trial_enabled: true, trial_days: 7, trial_card_required: false, free_tier_enabled: true, free_tier_daily_matches: 3, price_monthly_usd: 9 }, await loadSettings());
-  const after = s.free_tier_enabled ? `your top ${s.free_tier_daily_matches} matches a day free, or every match for ${money(s.price_monthly_usd)} a month` : `every match for ${money(s.price_monthly_usd)} a month`;
+  const price = money(s.price_monthly_usd);
+  const after = s.free_tier_enabled ? `your top ${s.free_tier_daily_matches} matches a day free, or every match for ${price} a month` : `every match for ${price} a month`;
+  const trialText = s.trial_enabled ? `${s.trial_days}-day free trial` : "";
   $("fine").textContent = s.trial_enabled && !s.trial_card_required ? `Free for ${s.trial_days} days, no card needed. Then ${after}.`
-    : s.free_tier_enabled ? `Free to start, no card needed: ${after}.` : `Every match for ${money(s.price_monthly_usd)} a month.`;
+    : s.free_tier_enabled ? `Free to start, no card needed: ${after}.` : `Every match for ${price} a month.`;
+  $("faqFree").textContent = s.trial_enabled ? `Yes. You get every match free for ${s.trial_days} days${s.trial_card_required ? "" : ", no card needed"}. After that ${s.free_tier_enabled ? `you can keep your top ${s.free_tier_daily_matches} matches a day for free, or get every match for ${price} a month` : `full access is ${price} a month`}.`
+    : s.free_tier_enabled ? `Yes. Your top ${s.free_tier_daily_matches} matches a day are free. Every match is ${price} a month.` : `Hiredlight is ${price} a month.`;
   const plans = [];
-  if (s.free_tier_enabled) plans.push(`<div class="plan"><h3>Free</h3><div class="amt">$0</div>
-    <ul><li>Your top ${esc(s.free_tier_daily_matches)} matches every day</li><li>Email, website or both</li><li>Track every application</li></ul></div>`);
-  plans.push(`<div class="plan main"><h3>Full</h3><div class="amt">${money(s.price_monthly_usd)} <small>a month</small></div>
-    <ul><li>Every match, every day</li>${s.trial_enabled ? `<li>${esc(s.trial_days)}-day free trial${s.trial_card_required ? "" : ", no card needed"}</li>` : ""}<li>Cancel anytime</li></ul></div>`);
+  if (s.free_tier_enabled) plans.push(`<div class="plan"><h3>Free</h3><div class="amt">$0</div><p class="pdesc">For a light, steady stream.</p>
+    <ul><li>Your top ${esc(s.free_tier_daily_matches)} matches every day</li><li>Email, website or both</li><li>Track every application</li></ul><a class="btn" href="start.html">Start free</a></div>`);
+  plans.push(`<div class="plan main"><h3>Full${trialText ? ` <span class="badge trial">${esc(trialText)}</span>` : ""}</h3><div class="amt">${price} <small>a month</small></div><p class="pdesc">For an active search.</p>
+    <ul><li>Every match, every day</li><li>Search, filters and sorting across all matches</li>${s.trial_enabled && !s.trial_card_required ? "<li>No card needed for the trial</li>" : ""}<li>Cancel anytime</li></ul><a class="btn primary" href="start.html">${s.trial_enabled ? "Start your free trial" : "Get started"}</a></div>`);
   $("plans").innerHTML = plans.join("");
+  if (plans.length === 1) $("plans").style.maxWidth = "420px";
 })();
 </script>
 </body>
