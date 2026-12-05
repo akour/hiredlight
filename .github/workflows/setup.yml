@@ -78,13 +78,17 @@ jobs:
           api=https://api.paddle.com; [ "$PADDLE_ENV" = "production" ] || api=https://sandbox-api.paddle.com
           hook="https://$PROJECT_REF.supabase.co/functions/v1/billing/webhook"
           list=$(curl -sf "$api/notification-settings" -H "Authorization: Bearer $PADDLE_API_KEY")
-          secret=$(echo "$list" | jq -r --arg u "$hook" '.data[] | select(.destination == $u) | .endpoint_secret_key' | head -1)
-          if [ -z "$secret" ]; then
+          id=$(echo "$list" | jq -r --arg u "$hook" '[.data[] | select(.destination == $u)][0].id // empty')
+          if [ -z "$id" ]; then
             body=$(jq -n --arg u "$hook" '{description:"Hiredlight subscriptions", type:"url", destination:$u, api_version:1, traffic_source:"platform",
               subscribed_events:["subscription.created","subscription.updated","subscription.activated","subscription.trialing","subscription.past_due","subscription.paused","subscription.resumed","subscription.canceled"]}')
-            secret=$(curl -sf -X POST "$api/notification-settings" -H "Authorization: Bearer $PADDLE_API_KEY" -H "content-type: application/json" -d "$body" | jq -r '.data.endpoint_secret_key')
-            echo "Created Paddle webhook destination."
-          else echo "Paddle webhook destination already exists."; fi
+            id=$(curl -sf -X POST "$api/notification-settings" -H "Authorization: Bearer $PADDLE_API_KEY" -H "content-type: application/json" -d "$body" | jq -r '.data.id')
+            echo "Created Paddle webhook destination $id."
+          else echo "Paddle webhook destination already exists: $id."; fi
+          one=$(curl -sf "$api/notification-settings/$id" -H "Authorization: Bearer $PADDLE_API_KEY")
+          echo "Fields Paddle returned: $(echo "$one" | jq -c '.data | keys')"
+          secret=$(echo "$one" | jq -r '.data.endpoint_secret_key // empty')
+          if [ -z "$secret" ]; then echo "::warning::Paddle did not return the webhook signing secret. Give the API key read access to Notification settings, then run setup again."; exit 0; fi
           echo "::add-mask::$secret"
           echo "secret=$secret" >> "$GITHUB_OUTPUT"
 
@@ -95,15 +99,15 @@ jobs:
           UNSUBSCRIBE_SECRET: ${{ secrets.UNSUBSCRIBE_SECRET }}
           PADDLE_WEBHOOK_SECRET: ${{ steps.paddle.outputs.secret }}
         run: |
-          anon=$(sed -n 's/.*SUPABASE_ANON_KEY: "\(.*\)".*/\1/p' web/config.js)
-          args=("SITE_URL=$SITE_URL" "SUPABASE_ANON_KEY=$anon" "PADDLE_ENV=$PADDLE_ENV" "PADDLE_PRODUCT_ID=$PADDLE_PRODUCT_ID")
+          # SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are given to functions by Supabase itself.
+          args=("SITE_URL=$SITE_URL" "PADDLE_ENV=$PADDLE_ENV" "PADDLE_PRODUCT_ID=$PADDLE_PRODUCT_ID")
           [ -n "$UNSUBSCRIBE_SECRET" ] && args+=("UNSUBSCRIBE_SECRET=$UNSUBSCRIBE_SECRET")
           [ -n "$PADDLE_API_KEY" ] && args+=("PADDLE_API_KEY=$PADDLE_API_KEY")
           [ -n "$PADDLE_WEBHOOK_SECRET" ] && args+=("PADDLE_WEBHOOK_SECRET=$PADDLE_WEBHOOK_SECRET")
-          supabase secrets set --project-ref "$PROJECT_REF" "${args[@]}" > /dev/null && echo "Function secrets set: ${#args[@]}"
+          supabase secrets set --project-ref "$PROJECT_REF" --yes "${args[@]}" > /dev/null && echo "Function secrets set: ${#args[@]}"
 
       - name: Deploy functions
         if: env.SKIP != '1'
         run: |
-          supabase functions deploy billing --project-ref "$PROJECT_REF" --no-verify-jwt
-          supabase functions deploy unsubscribe --project-ref "$PROJECT_REF" --no-verify-jwt
+          supabase functions deploy billing --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
+          supabase functions deploy unsubscribe --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
