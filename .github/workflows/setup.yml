@@ -71,26 +71,34 @@ jobs:
       - name: Connect Paddle webhook
         id: paddle
         if: env.SKIP != '1'
+        continue-on-error: true
         env:
           PADDLE_API_KEY: ${{ secrets.PADDLE_API_KEY }}
         run: |
+          set +e
           if [ -z "$PADDLE_API_KEY" ]; then echo "PADDLE_API_KEY not set: skipping billing."; exit 0; fi
           api=https://api.paddle.com; [ "$PADDLE_ENV" = "production" ] || api=https://sandbox-api.paddle.com
           hook="https://$PROJECT_REF.supabase.co/functions/v1/billing/webhook"
-          list=$(curl -sf "$api/notification-settings" -H "Authorization: Bearer $PADDLE_API_KEY")
+          call() { curl -s -w '\n%{http_code}' "$@" -H "Authorization: Bearer $PADDLE_API_KEY" -H "content-type: application/json"; }
+          res=$(call "$api/notification-settings"); code=${res##*$'\n'}; list=${res%$'\n'*}
+          echo "List destinations: HTTP $code"
+          if [ "$code" != "200" ]; then echo "::warning::Paddle refused to list webhooks (HTTP $code): $(echo "$list" | jq -c '.error // .' 2>/dev/null | head -c 300). Check the API key's permissions."; exit 0; fi
           id=$(echo "$list" | jq -r --arg u "$hook" '[.data[] | select(.destination == $u)][0].id // empty')
           if [ -z "$id" ]; then
             body=$(jq -n --arg u "$hook" '{description:"Hiredlight subscriptions", type:"url", destination:$u, api_version:1, traffic_source:"platform",
               subscribed_events:["subscription.created","subscription.updated","subscription.activated","subscription.trialing","subscription.past_due","subscription.paused","subscription.resumed","subscription.canceled"]}')
-            id=$(curl -sf -X POST "$api/notification-settings" -H "Authorization: Bearer $PADDLE_API_KEY" -H "content-type: application/json" -d "$body" | jq -r '.data.id')
-            echo "Created Paddle webhook destination $id."
-          else echo "Paddle webhook destination already exists: $id."; fi
-          one=$(curl -sf "$api/notification-settings/$id" -H "Authorization: Bearer $PADDLE_API_KEY")
-          echo "Fields Paddle returned: $(echo "$one" | jq -c '.data | keys')"
+            res=$(call -X POST "$api/notification-settings" -d "$body"); code=${res##*$'\n'}; out=${res%$'\n'*}
+            echo "Create destination: HTTP $code"
+            if [ "$code" != "201" ] && [ "$code" != "200" ]; then echo "::warning::Paddle refused to create the webhook (HTTP $code): $(echo "$out" | jq -c '.error // .' 2>/dev/null | head -c 300)"; exit 0; fi
+            id=$(echo "$out" | jq -r '.data.id')
+          fi
+          echo "Webhook destination: $id"
+          res=$(call "$api/notification-settings/$id"); code=${res##*$'\n'}; one=${res%$'\n'*}
           secret=$(echo "$one" | jq -r '.data.endpoint_secret_key // empty')
-          if [ -z "$secret" ]; then echo "::warning::Paddle did not return the webhook signing secret. Give the API key read access to Notification settings, then run setup again."; exit 0; fi
+          if [ -z "$secret" ]; then echo "::warning::Paddle did not return the webhook signing secret (HTTP $code). Fields: $(echo "$one" | jq -c '.data | keys' 2>/dev/null)"; exit 0; fi
           echo "::add-mask::$secret"
           echo "secret=$secret" >> "$GITHUB_OUTPUT"
+          echo "Got the webhook signing secret."
 
       - name: Set function secrets
         if: env.SKIP != '1'
