@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.unsubscribe]
 verify_jwt = false
+
+[functions.match]
+verify_jwt = false

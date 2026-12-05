@@ -65,6 +65,17 @@ function picksSentence(p, bold = v => `<b>${esc(v)}</b>`) {
   return `New ${p.titles.map(bold).join(", ")} jobs in ${where}${level}, ${by}.`;
 }
 
+// Score today's open jobs for the signed-in person right away (instead of waiting for the hourly run).
+async function matchNow(replace = false) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/match`, { method: "POST",
+    headers: { authorization: `Bearer ${session?.access_token}`, apikey: CFG.SUPABASE_ANON_KEY, "content-type": "application/json" },
+    body: JSON.stringify({ replace }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Couldn't look for matches right now.");
+  return j;
+}
+
 async function billing(action) {
   const { data: { session } } = await sb.auth.getSession();
   const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/billing/${action}`, { method: "POST", headers: { authorization: `Bearer ${session?.access_token}`, apikey: CFG.SUPABASE_ANON_KEY } });

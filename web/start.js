@@ -137,7 +137,9 @@ $("saveBtn").onclick = async () => {
   const { error } = await sb.from("profiles").update({ ...p, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", updated_at: new Date().toISOString() }).eq("user_id", user.id);
   $("saveBtn").disabled = false;
   if (error) { $("saveMsg").textContent = error.message; $("saveMsg").classList.add("err"); return; }
-  clearPicksFromSignup(); location.href = "app.html";
+  clearPicksFromSignup();
+  try { sessionStorage.setItem("hl_fresh", "1"); } catch {}
+  location.href = "app.html";
 };
 
 // ---------- start ----------

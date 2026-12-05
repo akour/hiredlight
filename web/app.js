@@ -1,6 +1,8 @@
 {
 const STATUSES = [["", "Track…"], ["saved", "Saved"], ["applied", "Applied"], ["interviewing", "Interviewing"], ["offer", "Offer"], ["hired", "Hired"], ["rejected", "Rejected"], ["not_relevant", "Not relevant"]];
 let user = null, settings = {}, profile = {}, tracking = {}, tab = "new";
+// Picks were just set (Get started, first sign-in, or an edit): find matches right away.
+let freshPicks = (() => { try { const v = sessionStorage.getItem("hl_fresh"); sessionStorage.removeItem("hl_fresh"); return v === "1"; } catch { return false; } })();
 // An invite link signs the person in without a password: ask them to choose one first.
 const fromInvite = /type=invite/.test(location.hash);
 const LEVELS = { entry: "entry", mid: "mid", senior: "senior", lead: "lead", director: "director" };
@@ -76,7 +78,27 @@ async function loadAll() {
   tracking = Object.fromEntries(((await sb.from("tracking").select("job_url,status")).data || []).map(t => [t.job_url, t.status]));
   await applyCarriedPicks();
   if (!(profile.titles || []).length && $("reset").hidden) { location.replace("start.html"); return; } // no picks yet: set them up first
-  fillPicks(); renderAccess(sub); await renderList();
+  fillPicks(); renderAccess(sub);
+  if (freshPicks) { freshPicks = false; await findNow(true); return; }
+  await renderList();
+  // An account with picks but no matches yet (say, set up before this existed): look once now.
+  if (tab === "new" && !$("list").querySelector(".job") && !once("hl_looked")) await findNow(false);
+}
+function once(key) { try { if (sessionStorage.getItem(key)) return true; sessionStorage.setItem(key, "1"); } catch {} return false; }
+
+async function findNow(replace) {
+  tab = "new";
+  document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("primary", b.dataset.tab === "new"));
+  $("n").textContent = "…"; $("nsub").textContent = "checking today's open jobs";
+  $("list").innerHTML = `<div class="jobs empty searching" role="status"><span class="lamp" aria-hidden="true"></span><b>Finding your matches</b>Checking every open job we collected against your picks. This takes a few seconds.</div>`;
+  let note = "";
+  try {
+    const r = await matchNow(replace);
+    note = r.total > r.matched && r.matched >= 0 && settings.free_tier_enabled && r.total
+      ? `Found ${r.total} matching jobs. The free plan shows your top ${r.matched || settings.free_tier_daily_matches} today.` : "";
+  } catch (e) { note = e.message; }
+  await renderList();
+  if (note) $("list").insertAdjacentHTML("afterbegin", `<p class="muted" style="margin:0 0 10px">${esc(note)}</p>`);
 }
 
 // First sign-in: picks chosen in Get started come from this browser, or from the account itself (saved at sign-up),
@@ -89,7 +111,7 @@ async function applyCarriedPicks() {
   const patch = { titles: p.titles, locations: p.locations, remote_only: p.remote_only, seniority: p.seniority, exclude_words: p.exclude_words,
     alert_channel: p.alert_channel, email_hour: p.email_hour, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", updated_at: new Date().toISOString() };
   const { error } = await sb.from("profiles").update(patch).eq("user_id", user.id);
-  if (!error) Object.assign(profile, patch);
+  if (!error) { Object.assign(profile, patch); freshPicks = true; }
   if (meta) sb.auth.updateUser({ data: { picks: null } });
 }
 
@@ -145,7 +167,7 @@ $("picks").onsubmit = async e => {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", updated_at: new Date().toISOString() };
   const { error } = await sb.from("profiles").update(patch).eq("user_id", user.id);
   say("picksMsg", error ? error.message : "Saved. New matches arrive with the next morning check.", !!error);
-  if (!error) { Object.assign(profile, patch); $("sentence").innerHTML = sentence(); }
+  if (!error) { Object.assign(profile, patch); $("sentence").innerHTML = sentence(); $("picksBox").open = false; await findNow(true); say("picksMsg", ""); }
 };
 
 $("resume").onchange = async e => {
