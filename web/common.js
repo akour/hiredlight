@@ -25,6 +25,19 @@ function pricingLines(s) {
   return out;
 }
 
+// Picks typed on the home page ride along to sign-up, then fill the new account's first picks.
+function savePicksForSignup(p) {
+  try { localStorage.setItem("hl_picks", JSON.stringify({ ...p, at: Date.now() })); } catch {}
+}
+function takePicksFromSignup() {
+  try {
+    const p = JSON.parse(localStorage.getItem("hl_picks") || "null");
+    if (!p || Date.now() - p.at > 7 * 864e5 || !String(p.title || "").trim()) return null;
+    return p;
+  } catch { return null; }
+}
+function clearPicksFromSignup() { try { localStorage.removeItem("hl_picks"); } catch {} }
+
 async function billing(action) {
   const { data: { session } } = await sb.auth.getSession();
   const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/billing/${action}`, { method: "POST", headers: { authorization: `Bearer ${session?.access_token}`, apikey: CFG.SUPABASE_ANON_KEY } });
