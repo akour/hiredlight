@@ -118,11 +118,11 @@ function sentence() {
   const t = profile.titles || [];
   if (!t.length) return "Add the jobs you want and we'll start checking tomorrow morning.";
   const b = v => `<b>${esc(v)}</b>`;
-  const where = profile.remote_only ? b("remote") + (profile.locations?.length ? " or " + profile.locations.map(b).join(", ") : "")
-    : profile.locations?.length ? profile.locations.map(b).join(", ") : b("anywhere");
+  const where = profile.remote_only ? "in " + b("remote") + (profile.locations?.length ? " or " + profile.locations.map(b).join(", ") : "")
+    : profile.locations?.length ? "in " + profile.locations.map(b).join(", ") : b("anywhere");
   const level = profile.seniority ? ` at ${b(profile.seniority)} level` : "";
   const by = { both: "by email and here", email: "by email", web: "here on the site" }[profile.alert_channel || "both"];
-  return `New ${t.map(b).join(", ")} jobs in ${where}${level}, ${profile.emails_paused && by !== "here on the site" ? "here on the site (emails paused)" : by}.`;
+  return `New ${t.map(b).join(", ")} jobs ${where}${level}, ${profile.emails_paused && by !== "here on the site" ? "here on the site (emails paused)" : by}.`;
 }
 
 function fillPicks() {

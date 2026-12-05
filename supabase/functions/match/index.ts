@@ -1,5 +1,7 @@
 // Match now: right after someone saves their picks, score today's open jobs for them, so their
 // first matches show up at once instead of with the next hourly run. Same rules as engine/run.mjs.
+// POST /match/preview (anyone), body { picks } -> { total, sample: [{ title, company, location }] }
+//   Before sign-up: how many open jobs match these picks right now, with the top three as examples.
 // POST /match (signed-in user), body { replace?: true } -> { matched, total }
 //   replace: the picks changed, so first drop matches that were never emailed (they were for the old picks).
 // matching.mjs is copied here from engine/matching.mjs at deploy time (see .github/workflows/setup.yml).
@@ -35,13 +37,35 @@ async function currentUser(req: Request) {
   return r.ok ? r.json() : null;
 }
 
+// Jobs come from public career pages, so showing a few titles before sign-up reveals nothing private.
+let jobsCache: { at: number; jobs: any[]; settings: any } | null = null;
+async function preview(raw: any) {
+  const clip = (v: unknown, n: number) => (Array.isArray(v) ? v : []).map(String).map(x => x.slice(0, 80)).filter(Boolean).slice(0, n);
+  const picks = { titles: clip(raw?.titles, 10), locations: clip(raw?.locations, 10), remote_only: !!raw?.remote_only,
+    seniority: ["entry", "mid", "senior", "lead", "director"].includes(raw?.seniority) ? raw.seniority : "", include_words: [], exclude_words: clip(raw?.exclude_words, 20) };
+  if (!picks.titles.length) return { total: 0, sample: [] };
+  const now = new Date();
+  if (!jobsCache || Date.now() - jobsCache.at > 10 * 60 * 1000) {
+    const settings = Object.fromEntries((await db("settings?select=key,value")).map((r: { key: string; value: unknown }) => [r.key, r.value]));
+    const since = new Date(now.getTime() - Number(settings.freshness_days ?? 30) * 86400000).toISOString();
+    jobsCache = { at: Date.now(), settings, jobs: await allRows(`jobs?open=eq.true&first_seen=gte.${encodeURIComponent(since)}&select=url,title,company,location,mode,content,first_seen`) };
+  }
+  const s = jobsCache.settings;
+  const scoring = { min_score: s.min_score, freshness_days: s.freshness_days, synonyms: parseSynonyms(s.synonyms) };
+  const hits = [];
+  for (const job of jobsCache.jobs) { const m = scoreJob(job, picks, scoring, now); if (m) hits.push({ score: m.score, title: job.title, company: job.company, location: job.location }); }
+  hits.sort((a, b) => b.score - a.score);
+  return { total: hits.length, sample: hits.slice(0, 3).map(({ title, company, location }) => ({ title, company, location })) };
+}
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return json({ error: "not found" }, 404);
   try {
+    const body = await req.json().catch(() => ({}));
+    if (new URL(req.url).pathname.endsWith("/preview")) return json(await preview(body?.picks));
     const user = await currentUser(req);
     if (!user?.id) return json({ error: "Please sign in again." }, 401);
-    const body = await req.json().catch(() => ({}));
     const now = new Date();
     const settings = Object.fromEntries((await db("settings?select=key,value")).map((r: { key: string; value: unknown }) => [r.key, r.value]));
     const profile = (await db(`profiles?user_id=eq.${user.id}&select=*`))?.[0];

@@ -1,10 +1,19 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="favicon.svg" type="image/svg+xml">
 <title>Hiredlight: new jobs you picked, every morning</title>
 <meta name="description" content="Pick exactly the jobs you want. Every morning Hiredlight checks employers' career sites and sends you only the new openings that match.">
-<link rel="stylesheet" href="style.css?v=9">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hiredlight">
+<meta property="og:title" content="Hiredlight: new jobs you picked, every morning">
+<meta property="og:description" content="Pick the jobs you want. Every morning Hiredlight checks employers' career sites and sends you only the new openings that match.">
+<meta property="og:url" content="https://hiredlight.sort3d.space/">
+<meta property="og:image" content="https://hiredlight.sort3d.space/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://hiredlight.sort3d.space/">
+<link rel="stylesheet" href="style.css?v=10">
 <script>/* Sign-in links (invites, email confirmations, resets) that land here belong to the account page. */
 if (/access_token=|error_description=/.test(location.hash)) location.replace("app.html" + location.hash);</script>
 </head>
@@ -24,7 +33,7 @@ if (/access_token=|error_description=/.test(location.hash)) location.replace("ap
     </form>
     <div class="askgo">
       <button class="acc" form="ask" type="submit">Start my alerts</button>
-      <span class="fine" id="fine">Free to start. Takes a minute.</span>
+      <span class="fine" id="fine">Free for 7 days, no card needed. Then your top 3 matches a day free, or every match for $9 a month.</span>
     </div>
     <p class="lede">Every morning Hiredlight checks employers' career sites and sends you only the new openings that match what you picked. Any job, anywhere.</p>
 
@@ -35,30 +44,33 @@ if (/access_token=|error_description=/.test(location.hash)) location.replace("ap
           <li><b>Pick the jobs you want</b><span>Titles, places or remote, seniority, words to include or avoid. Any job, anywhere.</span></li>
           <li><b>We check every morning</b><span>Hiredlight reads employers' own career sites, so every link is the real, current posting.</span></li>
           <li><b>Get only what's new</b><span>Matches arrive by email, on the site, or both, each with the reason it matched.</span></li>
-          <li><b>Track it to hired</b><span>Save jobs and move each one from applied to interviewing to offer.</span></li>
+          <li><b>Track every application</b><span>Save jobs and move each one from applied to interviewing to offer.</span></li>
         </ol>
       </div>
       <figure class="mail" style="margin:0" aria-label="Example of a morning email">
         <div class="mail-top"><span><b>Hiredlight</b> hired@sort3d.space</span><span class="tag">Example</span></div>
-        <div class="mail-head"><strong>14 new matches, Sara</strong>Checked employers' career sites against your picks.</div>
+        <div class="mail-head"><strong>14 new matches, Sara</strong>Design, marketing and data jobs, checked against her picks this morning.</div>
         <ul>
-          <li><span><b>Senior Machine Learning Engineer</b><span class="muted">Fieldstone AI, Remote</span></span><em>92%</em></li>
-          <li><span><b>ML Engineer, Search Ranking</b><span class="muted">Northwind Labs, London</span></span><em>88%</em></li>
-          <li><span><b>Applied Scientist, LLMs</b><span class="muted">Harbor Health, Remote (EU)</span></span><em>81%</em></li>
+          <li><span><b>Senior Product Designer</b><span class="muted">Fieldstone, Remote</span></span><em>92%</em></li>
+          <li><span><b>Growth Marketing Manager</b><span class="muted">Northwind Labs, Dubai</span></span><em>88%</em></li>
+          <li><span><b>Data Analyst, Payments</b><span class="muted">Harbor Bank, London</span></span><em>81%</em></li>
         </ul>
         <div class="mail-more">+11 more today on Hiredlight</div>
       </figure>
     </section>
 
-    <section aria-label="Pricing" class="plans" id="plans"></section>
+    <section aria-label="Pricing" class="plans" id="plans">
+      <div class="plan"><h3>Free</h3><div class="amt">$0</div><ul><li>Your top 3 matches every day</li><li>Email, website or both</li><li>Track every application</li></ul></div>
+      <div class="plan main"><h3>Full</h3><div class="amt">$9 <small>a month</small></div><ul><li>Every match, every day</li><li>7-day free trial, no card needed</li><li>Cancel anytime</li></ul></div>
+    </section>
 
     <p class="sources">Jobs come straight from employers' hiring systems (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday) and their career pages. No reposts, no stale listings.</p>
   </main>
 </div>
 <footer><span>© 2026 Hiredlight</span><a href="terms.html">Terms of service</a><a href="privacy.html">Privacy notice</a><a href="refunds.html">Refund policy</a><span>Contact: hired@sort3d.space</span></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=9"></script>
-<script src="common.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="common.js?v=10"></script>
 <script>
 (async () => {
   const ask = $("ask"), title = $("q_title");
@@ -71,11 +83,12 @@ if (/access_token=|error_description=/.test(location.hash)) location.replace("ap
   };
 
   const s = Object.assign({ trial_enabled: true, trial_days: 7, trial_card_required: false, free_tier_enabled: true, free_tier_daily_matches: 3, price_monthly_usd: 9 }, await loadSettings());
-  $("fine").textContent = s.trial_enabled && !s.trial_card_required ? `Free for ${s.trial_days} days, no card needed.`
-    : s.free_tier_enabled ? "Free to start, no card needed." : "Takes a minute.";
+  const after = s.free_tier_enabled ? `your top ${s.free_tier_daily_matches} matches a day free, or every match for ${money(s.price_monthly_usd)} a month` : `every match for ${money(s.price_monthly_usd)} a month`;
+  $("fine").textContent = s.trial_enabled && !s.trial_card_required ? `Free for ${s.trial_days} days, no card needed. Then ${after}.`
+    : s.free_tier_enabled ? `Free to start, no card needed: ${after}.` : `Every match for ${money(s.price_monthly_usd)} a month.`;
   const plans = [];
   if (s.free_tier_enabled) plans.push(`<div class="plan"><h3>Free</h3><div class="amt">$0</div>
-    <ul><li>Your top ${esc(s.free_tier_daily_matches)} matches every day</li><li>Email, website or both</li><li>Track applications to hired</li></ul></div>`);
+    <ul><li>Your top ${esc(s.free_tier_daily_matches)} matches every day</li><li>Email, website or both</li><li>Track every application</li></ul></div>`);
   plans.push(`<div class="plan main"><h3>Full</h3><div class="amt">${money(s.price_monthly_usd)} <small>a month</small></div>
     <ul><li>Every match, every day</li>${s.trial_enabled ? `<li>${esc(s.trial_days)}-day free trial${s.trial_card_required ? "" : ", no card needed"}</li>` : ""}<li>Cancel anytime</li></ul></div>`);
   $("plans").innerHTML = plans.join("");

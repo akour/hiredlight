@@ -83,11 +83,11 @@ function takePicksFromSignup() {
 function clearPicksFromSignup() { try { localStorage.removeItem("hl_picks"); } catch {} }
 function picksSentence(p, bold = v => `<b>${esc(v)}</b>`) {
   if (!p?.titles?.length) return "";
-  const where = p.remote_only ? bold("remote") + (p.locations?.length ? " or " + p.locations.map(bold).join(", ") : "")
-    : p.locations?.length ? p.locations.map(bold).join(", ") : bold("anywhere");
+  const where = p.remote_only ? "in " + bold("remote") + (p.locations?.length ? " or " + p.locations.map(bold).join(", ") : "")
+    : p.locations?.length ? "in " + p.locations.map(bold).join(", ") : bold("anywhere");
   const level = p.seniority ? ` at ${bold(p.seniority)} level` : "";
   const by = { both: "by email and on the website", email: "by email", web: "on the website" }[p.alert_channel || "both"];
-  return `New ${p.titles.map(bold).join(", ")} jobs in ${where}${level}, ${by}.`;
+  return `New ${p.titles.map(bold).join(", ")} jobs ${where}${level}, ${by}.`;
 }
 
 // Score today's open jobs for the signed-in person right away (instead of waiting for the hourly run).
@@ -99,6 +99,15 @@ async function matchNow(replace = false) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "Couldn't look for matches right now.");
   return j;
+}
+
+// Before sign-up: how many open jobs match these picks right now, plus three examples.
+async function previewMatches(p) {
+  const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/match/preview`, { method: "POST",
+    headers: { apikey: CFG.SUPABASE_ANON_KEY, authorization: `Bearer ${CFG.SUPABASE_ANON_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({ picks: p }) });
+  if (!r.ok) throw new Error("preview failed");
+  return r.json();
 }
 
 async function billing(action) {

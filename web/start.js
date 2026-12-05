@@ -36,7 +36,8 @@ const flushExclude = chips($("excludeBox"), $("excludeIn"), "exclude_words", $("
 // ---------- steps ----------
 const section = name => document.querySelector(`.q[data-step="${name}"]`);
 function plan() {
-  const s = ["titles", "where", "level", "exclude", "channel"];
+  // "Never show" words stay out of the first run to keep it short; they're under Edit picks.
+  const s = ["titles", "where", "level", "channel"];
   if (picks.alert_channel !== "web") s.push("hour");
   s.push(user ? "save" : "account");
   return s;
@@ -65,11 +66,30 @@ function show(n, dir = 1) {
   $("bar").style.width = `${Math.round((i / (steps.length - 1)) * 100)}%`;
   $("stepof").textContent = steps[i] === "sent" ? "" : `${i + 1} of ${steps.length}`;
   $("prev").disabled = i === 0; $("next").disabled = i === steps.length - 1;
-  if (steps[i] === "account" || steps[i] === "save") { const s = picksSentence(picks); $("summary").innerHTML = s; $("summary2").innerHTML = s; }
+  if (steps[i] === "account" || steps[i] === "save") { const s = picksSentence(picks); $("summary").innerHTML = s; $("summary2").innerHTML = s; showPreview(); }
   const first = q.querySelector("input:not([hidden]), .opt.sel, .opt, .primary");
   setTimeout(() => first?.focus({ preventScroll: true }), reduce ? 0 : 250);
   history.replaceState(null, "", `#${steps[i]}`);
 }
+// Show the payoff before asking for an email: real open jobs that match, right now.
+let previewKey = "";
+async function showPreview() {
+  const p = normalizePicks(picks); if (!p || !sb) return;
+  const key = JSON.stringify([p.titles, p.locations, p.remote_only, p.seniority, p.exclude_words]);
+  if (key === previewKey) return; previewKey = key;
+  const boxes = document.querySelectorAll("[data-preview]");
+  boxes.forEach(b => b.innerHTML = `<p class="muted">Checking today's open jobs…</p>`);
+  let html;
+  try {
+    const r = await previewMatches(p);
+    if (key !== previewKey) return;
+    html = r.total ? `<p class="pv-n"><b>${r.total}</b> open job${r.total === 1 ? "" : "s"} match right now. For example:</p>
+      <ul class="pv-list">${r.sample.map(j => `<li><b>${esc(j.title)}</b><span>${esc(j.company)}${j.location ? `, ${esc(j.location)}` : ""}</span></li>`).join("")}</ul>`
+      : `<p class="muted">No open jobs match these picks today. New jobs arrive every morning, and adding more titles or places finds more.</p>`;
+  } catch { html = ""; previewKey = ""; }
+  boxes.forEach(b => b.innerHTML = html);
+}
+
 const next = () => { if (valid(steps[i])) show(i + 1, 1); };
 const prev = () => show(i - 1, -1);
 $("next").onclick = next; $("prev").onclick = prev;

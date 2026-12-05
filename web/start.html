@@ -1,10 +1,19 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="favicon.svg" type="image/svg+xml">
 <title>Get started · Hiredlight</title>
 <meta name="description" content="Tell Hiredlight which jobs you want. One minute, then new matches arrive every morning.">
-<link rel="stylesheet" href="style.css?v=9">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hiredlight">
+<meta property="og:title" content="Get started · Hiredlight">
+<meta property="og:description" content="Pick the jobs you want. Every morning Hiredlight checks employers' career sites and sends you only the new openings that match.">
+<meta property="og:url" content="https://hiredlight.sort3d.space/start.html">
+<meta property="og:image" content="https://hiredlight.sort3d.space/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://hiredlight.sort3d.space/start.html">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body class="flow">
 <div class="flowbar" aria-hidden="true"><i id="bar"></i></div>
@@ -85,6 +94,7 @@
   <section class="q" data-step="account" aria-labelledby="q7">
     <h1 id="q7"><span class="qn">7</span>Last step: create your account</h1>
     <p class="qhelp" id="summary"></p>
+    <div class="preview" data-preview aria-live="polite"></div>
     <form id="signup" novalidate class="acct">
       <label for="su_email">Email</label>
       <input type="email" id="su_email" required autocomplete="email" inputmode="email">
@@ -102,6 +112,7 @@
   <section class="q" data-step="save" aria-labelledby="q7b">
     <h1 id="q7b"><span class="qn">7</span>All set. Save your picks?</h1>
     <p class="qhelp" id="summary2"></p>
+    <div class="preview" data-preview aria-live="polite"></div>
     <div class="qgo"><button type="button" class="acc" id="saveBtn">Save and see my matches</button></div>
     <p class="msg" role="alert" id="saveMsg"></p>
   </section>
@@ -117,8 +128,8 @@
 <nav class="flownav" aria-label="Questions"><button type="button" id="prev" aria-label="Previous question">↑</button><button type="button" id="next" aria-label="Next question">↓</button></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=9"></script>
-<script src="common.js?v=9"></script>
-<script src="start.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="common.js?v=10"></script>
+<script src="start.js?v=10"></script>
 </body>
 </html>
