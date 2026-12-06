@@ -168,7 +168,7 @@ async function fetchSmartRecruiters(company, sourceUrl, fetchImpl) {
   const token = firstPathPart(sourceUrl);
   const payload = await fetchJson(`https://api.smartrecruiters.com/v1/companies/${token}/postings?limit=100`, fetchImpl);
   return (payload.content || []).map(job => normalizeJob({
-    id: job.id, title: job.name, url: job.ref || job.url,
+    id: job.id, title: job.name, url: `https://jobs.smartrecruiters.com/${token}/${job.id}`, // job.ref is the API address, not the page
     location: [job.location?.city, job.location?.region, job.location?.country].filter(Boolean).join(", ")
   }, company, "smartrecruiters", sourceUrl));
 }
