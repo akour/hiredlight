@@ -84,8 +84,15 @@ for (const p of profiles) {
 report.matches_checked = matched;
 
 // ---------- 3. Email people whose hour it is ----------
+// Scheduled runs can be late or skipped, so an email goes out on the first run at or after the person's
+// chosen hour, once per day in their own time zone (not only on a run that lands exactly on that hour).
 const localHour = tz => { try { return Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(now)); } catch { return now.getUTCHours(); } };
-const sentToday = (await db(`matches?emailed_at=gte.${today}T00:00:00Z&select=user_id`)).map(r => r.user_id);
+const localDay = (tz, d = now) => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d); } catch { return d.toISOString().slice(0, 10); } };
+const recent = await db(`matches?emailed_at=gte.${new Date(now.getTime() - 48 * 3600e3).toISOString()}&select=user_id,emailed_at`);
+const lastEmail = {};
+for (const r of recent) if (!lastEmail[r.user_id] || r.emailed_at > lastEmail[r.user_id]) lastEmail[r.user_id] = r.emailed_at;
+const sentToday = recent.filter(r => r.emailed_at >= `${today}T00:00:00`).map(r => r.user_id);
+const emailedTodayLocal = p => !!lastEmail[p.user_id] && localDay(p.timezone, new Date(lastEmail[p.user_id])) === localDay(p.timezone);
 let budget = Number(settings.email_daily_limit ?? 95) - new Set(sentToday).size;
 let emailed = 0;
 const cap = Number(settings.email_job_cap ?? 10);
@@ -95,7 +102,7 @@ const sign = id => createHmac("sha256", UNSUBSCRIBE_SECRET || process.env.SUPABA
 for (const p of profiles) {
   if (!RESEND_API_KEY || budget <= 0) break;
   if (!fresh[p.user_id] || p.emails_paused || p.alert_channel === "web") continue;
-  if (localHour(p.timezone) !== p.email_hour || sentToday.includes(p.user_id)) continue;
+  if (localHour(p.timezone) < Number(p.email_hour ?? 8) || emailedTodayLocal(p)) continue;
   const pending = await db(`matches?user_id=eq.${p.user_id}&emailed_at=is.null&select=job_url,score,why,jobs(title,company,location)&order=outside.asc,score.desc`);
   if (!pending.length) continue; // nothing new today: send nothing
   const top = pending.slice(0, cap), more = pending.length - top.length;
