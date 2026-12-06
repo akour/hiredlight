@@ -105,6 +105,7 @@ Deno.serve(async req => {
         customer: { email: user.email, name: profile?.name || user.email.split("@")[0] },
         return_url: `${SITE_URL}/account.html?checkout=done#plan`,
         metadata: { user_id: user.id },
+        feature_flags: { allow_discount_code: true }, // promo codes, and Dodo's $0 go-live check
         ...(trialDays ? { subscription_data: { trial_period_days: trialDays } } : {}) }) });
       if (!session?.checkout_url) return json({ error: "Checkout isn't available right now." }, 503);
       return json({ url: session.checkout_url });
