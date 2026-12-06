@@ -96,6 +96,8 @@ Deno.serve(async req => {
     if (!Deno.env.get("DODO_API_KEY")) return json({ error: "Payments aren't switched on yet." }, 503);
 
     if (route === "/checkout") {
+      const body = await req.json().catch(() => ({}));
+      const code = String(body?.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 40);
       const s = Object.fromEntries((await db("settings?select=key,value")).map((r: { key: string; value: unknown }) => [r.key, r.value]));
       const cents = Math.round(Number(s.price_monthly_usd ?? 9) * 100);
       const trialDays = s.trial_enabled && s.trial_card_required ? Number(s.trial_days) || 0 : 0;
@@ -105,9 +107,11 @@ Deno.serve(async req => {
         customer: { email: user.email, name: profile?.name || user.email.split("@")[0] },
         return_url: `${SITE_URL}/account.html?checkout=done#plan`,
         metadata: { user_id: user.id },
-        feature_flags: { allow_discount_code: true }, // promo codes, and Dodo's $0 go-live check
+        feature_flags: { allow_discount_code: true },
+        ...(code ? { discount_code: code } : {}), // a code typed on our Account page arrives already applied
         ...(trialDays ? { subscription_data: { trial_period_days: trialDays } } : {}) }) });
       if (!session?.checkout_url) return json({ error: "Checkout isn't available right now." }, 503);
+      // (A bad code makes Dodo refuse the session; that surfaces below as an error the page can show.)
       return json({ url: session.checkout_url });
     }
 
@@ -120,6 +124,7 @@ Deno.serve(async req => {
     return json({ error: "not found" }, 404);
   } catch (e) {
     console.error(e);
+    if (/discount/i.test(String(e))) return json({ error: "That code isn't valid. Check it and try again, or upgrade without a code." }, 400);
     return json({ error: "Billing is temporarily unavailable." }, 500);
   }
 });

@@ -110,9 +110,10 @@ async function previewMatches(p) {
   return r.json();
 }
 
-async function billing(action) {
+async function billing(action, extra = {}) {
   const { data: { session } } = await sb.auth.getSession();
-  const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/billing/${action}`, { method: "POST", headers: { authorization: `Bearer ${session?.access_token}`, apikey: CFG.SUPABASE_ANON_KEY } });
+  const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/billing/${action}`, { method: "POST",
+    headers: { authorization: `Bearer ${session?.access_token}`, apikey: CFG.SUPABASE_ANON_KEY, "content-type": "application/json" }, body: JSON.stringify(extra) });
   const j = await r.json().catch(() => ({}));
   if (j.url) location.href = j.url; else throw new Error(j.error || "Billing is not set up yet.");
 }

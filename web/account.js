@@ -47,9 +47,13 @@ function draw() {
   $("planList").innerHTML = lines.map(l => `<li>${esc(l)}</li>`).join("");
   const managed = !!sub?.provider_customer_id;
   $("planActions").innerHTML = managed ? `<button type="button" id="portal">Manage billing</button>`
-    : sub?.status === "active" ? "" : `<button type="button" class="acc" id="checkout">Upgrade, ${money(settings.price_monthly_usd)}/month</button>`;
+    : sub?.status === "active" ? "" : `<button type="button" class="acc" id="checkout">Upgrade, ${money(settings.price_monthly_usd)}/month</button>
+      <button type="button" class="link" id="codeToggle">Have a code?</button>
+      <span id="codeBox" hidden style="display:inline-flex;gap:8px;align-items:center"><input type="text" id="promo" placeholder="Code" maxlength="40" style="width:150px;text-transform:uppercase" aria-label="Promo code"><button type="button" id="codeGo">Apply and upgrade</button></span>`;
   const go = a => billing(a).catch(e => note($("billMsg"), e.message, true));
   $("checkout")?.addEventListener("click", () => go("checkout"));
+  $("codeToggle")?.addEventListener("click", () => { $("codeBox").hidden = false; $("codeToggle").hidden = true; $("promo").focus(); });
+  $("codeGo")?.addEventListener("click", () => { const code = $("promo").value.trim(); if (!code) return $("promo").focus(); billing("checkout", { code }).catch(e => note($("billMsg"), e.message, true)); });
   $("portal")?.addEventListener("click", () => go("portal"));
 
   $("alert_channel").value = profile.alert_channel || "both";
