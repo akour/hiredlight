@@ -34,6 +34,7 @@ function filterRows(rows, params) {
     if (op === "lt") return String(r[k]) < val;
     if (op === "gte") return r[k] != null && String(r[k]) >= val;
     if (op === "is") return val === "null" ? r[k] == null : true;
+    if (op === "not" && val === "is.null") return r[k] != null;
     throw new Error("unsupported filter " + v);
   }));
 }
@@ -83,8 +84,9 @@ assert.equal(trial.length, 14, "trial user matched all 14 ML jobs (7 direct + 7 
 assert.equal(free.length, 3, "free user capped at 3 a day");
 assert.equal(emails.length, 2, "both users emailed at their hour");
 const trialMail = emails.find(e => e.to[0] === "trial@x.com");
-assert.equal((trialMail.html.match(/% match/g) || []).length, 10, "email shows the top 10");
-assert.ok(trialMail.html.includes("+4 more today"), "email links to the rest");
+assert.equal((trialMail.html.match(/\d+%<\/span>/g) || []).length, 10, "email shows the top 10");
+assert.ok(/See all 14 matches/.test(trialMail.html), "email links to the rest");
+assert.ok(trialMail.text && trialMail.text.includes("See all 14 matches"), "email has a plain-text part");
 assert.ok(trialMail.headers["List-Unsubscribe"].includes("/functions/v1/unsubscribe?u="), "one-click unsubscribe header");
 assert.ok(T.matches.every(m => m.emailed_at), "matches marked emailed");
 assert.equal(T.companies[0].last_ok, true);

@@ -6,6 +6,7 @@ import { createHmac } from "node:crypto";
 import { discoverCompanyJobs } from "./sources.mjs";
 import { scoreJob, detectMode, entitlement, parseSynonyms } from "./matching.mjs";
 import { db, upsert, allRows, loadSettings, configured } from "./db.mjs";
+import { buildEmail } from "./email.mjs";
 
 const { RESEND_API_KEY, EMAIL_FROM = "Hiredlight <jobs@example.com>", SITE_URL = "http://localhost:8080", UNSUBSCRIBE_SECRET = "", FORCE_REFRESH } = process.env;
 const now = new Date();
@@ -103,20 +104,15 @@ for (const p of profiles) {
   if (!RESEND_API_KEY || budget <= 0) break;
   if (!fresh[p.user_id] || p.emails_paused || p.alert_channel === "web") continue;
   if (localHour(p.timezone) < Number(p.email_hour ?? 8) || emailedTodayLocal(p)) continue;
-  const pending = await db(`matches?user_id=eq.${p.user_id}&emailed_at=is.null&select=job_url,score,why,jobs(title,company,location)&order=outside.asc,score.desc`);
+  const pending = await db(`matches?user_id=eq.${p.user_id}&emailed_at=is.null&select=job_url,score,why,outside,jobs(title,company,location)&order=outside.asc,score.desc`);
   if (!pending.length) continue; // nothing new today: send nothing
-  const top = pending.slice(0, cap), more = pending.length - top.length;
-  const first = (p.name || "").split(" ")[0] || "there";
   const unsub = `${SITE_URL.replace(/\/$/, "")}/unsubscribe.html?u=${p.user_id}&t=${sign(p.user_id)}`;
-  const html = `<!doctype html><html><body style="margin:0;background:#e9eaec;font-family:Arial,sans-serif;color:#111214"><div style="max-width:620px;margin:auto;padding:24px 16px">
-<div style="background:#111214;color:#fff;border-radius:12px;padding:22px"><div style="font-size:24px;font-weight:700">${pending.length} new match${pending.length === 1 ? "" : "es"}, ${esc(first)}</div><div>Checked company career sites against your picks.</div></div>
-${top.map(m => `<div style="background:#fff;border-radius:10px;padding:14px 16px;margin-top:10px"><a href="${esc(m.job_url)}" style="color:#111214;font-weight:700;text-decoration:none;font-size:16px">${esc(m.jobs?.title)}</a><div style="font-size:14px;color:#5b5f66">${esc(m.jobs?.company)} · ${esc(m.jobs?.location)} · ${m.score}% match</div><div style="font-size:13px;color:#5b5f66">${esc(m.why)}</div></div>`).join("")}
-${more > 0 ? `<div style="background:#fff4ee;border-radius:10px;padding:14px 16px;margin-top:10px">+${more} more today. <a href="${esc(SITE_URL)}/app.html" style="color:#c23c00;font-weight:700">See them all on Hiredlight</a></div>` : ""}
-<p style="font-size:13px;color:#5b5f66">Not right? <a href="${esc(SITE_URL)}/app.html" style="color:#111214">Edit your picks or mark jobs not relevant</a> · <a href="${esc(unsub)}" style="color:#111214">Unsubscribe in one click</a></p></div></body></html>`;
+  const first = !(await db(`matches?user_id=eq.${p.user_id}&emailed_at=not.is.null&select=job_url&limit=1`)).length;
+  const { subject, html, text } = buildEmail({ profile: p, pending, cap, siteUrl: SITE_URL, unsubUrl: unsub, first });
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${RESEND_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: EMAIL_FROM, to: [p.email], subject: `${pending.length} new job match${pending.length === 1 ? "" : "es"} for you`, html,
+    body: JSON.stringify({ from: EMAIL_FROM, to: [p.email], subject, html, text,
       headers: { "List-Unsubscribe": `<${process.env.SUPABASE_URL}/functions/v1/unsubscribe?u=${p.user_id}&t=${sign(p.user_id)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } })
   });
   if (!res.ok) { console.warn(`Email failed for ${p.user_id}: ${res.status} ${await res.text()}`); continue; }
