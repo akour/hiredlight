@@ -1,32 +1,4 @@
 <!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="favicon.svg" type="image/svg+xml"><title>Hiredlight checkout</title><link rel="stylesheet" href="style.css?v=12"></head>
-<body><div class="topbar"><header><a class="logo" href="./"><i></i>Hiredlight</a></header></div>
-<div class="wrap">
-<h1 id="t">Opening secure checkout…</h1>
-  <p class="sub" id="p">Payments are handled by Paddle. If nothing opens, <a href="app.html">go back to your account</a> and try again.</p>
-</div>
-<!-- Paddle's "default payment link" page: Paddle.js opens the checkout for the ?_ptxn= transaction in the URL. -->
-<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
-<script src="config.js?v=12"></script>
-<script>
-(async () => {
-  const cfg = window.HIREDLIGHT || {};
-  const fail = () => { document.getElementById("t").textContent = "Checkout isn't available right now"; };
-  if (!window.Paddle) return fail();
-  try {
-    // The public Paddle.js token comes from the billing function, so it never has to be pasted anywhere.
-    const r = await fetch(`${cfg.SUPABASE_URL}/functions/v1/billing/config`);
-    const { token, environment } = await r.json();
-    if (!token) return fail();
-    if (environment === "sandbox") Paddle.Environment.set("sandbox");
-    Paddle.Initialize({
-      token,
-      checkout: { settings: { displayMode: "overlay", theme: "light", successUrl: location.origin + "/app.html?checkout=success" } },
-      eventCallback: e => { if (e.name === "checkout.closed") location.href = "app.html"; }
-    });
-  } catch { fail(); }
-})();
-</script>
-<script src="legal.js?v=12"></script>
-</body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Checkout · Hiredlight</title><script>location.replace("account.html#plan");</script></head>
+<body><p><a href="account.html#plan">Continue to your account</a></p></body></html>

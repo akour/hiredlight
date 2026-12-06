@@ -1,17 +1,15 @@
-// Billing via Paddle Billing (merchant of record: handles global sales tax; works for sellers in Jordan).
-// Routes: GET  /billing/config   (public) -> { token, environment } for Paddle.js
-//         POST /billing/checkout (signed-in user) -> { url } to Paddle checkout
-//         POST /billing/portal   (signed-in user) -> { url } to Paddle's customer portal
-//         POST /billing/webhook  (Paddle notifications) -> keeps public.subscriptions in sync
-// Price, trial length and "card needed for trial" all come from the admin settings,
-// sent to Paddle as a non-catalog price on one Paddle product.
+// Billing via Dodo Payments (merchant of record: handles global sales tax; works for sellers in Jordan).
+// Routes: POST /billing/checkout (signed-in user) -> { url } to Dodo's hosted checkout
+//         POST /billing/portal   (signed-in user) -> { url } to Dodo's customer portal
+//         POST /billing/webhook  (Dodo notifications, Standard Webhooks signature) -> keeps public.subscriptions in sync
+// The monthly price comes from the admin settings: checkout uses a Dodo product at that price, creating it the
+// first time a price is used, so changing the price in the admin dashboard needs no work in Dodo.
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
-const PADDLE_API = Deno.env.get("PADDLE_ENV") === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
-const cors = { "access-control-allow-origin": SITE_URL || "*", "access-control-allow-headers": "authorization, content-type, apikey", "access-control-allow-methods": "GET, POST, OPTIONS" };
+const LIVE = (Deno.env.get("DODO_ENV") ?? "live") !== "test";
+const DODO_API = LIVE ? "https://live.dodopayments.com" : "https://test.dodopayments.com";
+const cors = { "access-control-allow-origin": SITE_URL || "*", "access-control-allow-headers": "authorization, content-type, apikey", "access-control-allow-methods": "POST, OPTIONS" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...cors, "content-type": "application/json" } });
-
-let clientToken = "";
 
 function serviceKey() {
   const v = Deno.env.get("SUPABASE_SECRET_KEYS");
@@ -25,27 +23,51 @@ async function db(path: string, init: RequestInit = {}) {
   if (!r.ok) throw new Error(`db ${r.status}: ${await r.text()}`);
   const t = await r.text(); return t ? JSON.parse(t) : null;
 }
-async function paddle(path: string, init: RequestInit = {}) {
-  const r = await fetch(`${PADDLE_API}/${path}`, { ...init, headers: { "content-type": "application/json", authorization: `Bearer ${Deno.env.get("PADDLE_API_KEY")}` } });
-  if (!r.ok) throw new Error(`paddle ${r.status}: ${await r.text()}`);
-  return r.json();
+async function dodo(path: string, init: RequestInit = {}) {
+  const r = await fetch(`${DODO_API}${path}`, { ...init, headers: { "content-type": "application/json", authorization: `Bearer ${Deno.env.get("DODO_API_KEY")}` } });
+  if (!r.ok) throw new Error(`dodo ${path} ${r.status}: ${await r.text()}`);
+  const t = await r.text(); return t ? JSON.parse(t) : null;
 }
 async function currentUser(req: Request) {
   const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? "", authorization: req.headers.get("authorization") ?? "" } });
   return r.ok ? r.json() : null;
 }
-async function hmacHex(secret: string, body: string) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body))), b => b.toString(16).padStart(2, "0")).join("");
-}
-function safeEqual(a: string, b: string) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 
-// Paddle-Signature: "ts=1671552777;h1=abc..." signed over `${ts}:${rawBody}`.
-async function verifyPaddle(header: string, body: string, secret: string) {
-  const parts = Object.fromEntries(header.split(";").map(p => p.split("=") as [string, string]));
-  if (!parts.ts || !parts.h1 || Math.abs(Date.now() / 1000 - Number(parts.ts)) > 300) return false;
-  return safeEqual(await hmacHex(secret, `${parts.ts}:${body}`), parts.h1);
+// ---------- Standard Webhooks signature: base64(HMAC-SHA256(key, `${id}.${timestamp}.${body}`)), key = base64-decoded "whsec_…" ----------
+function b64(bytes: ArrayBuffer) { return btoa(String.fromCharCode(...new Uint8Array(bytes))); }
+function safeEqual(a: string, b: string) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+async function verify(req: Request, body: string, secret: string) {
+  const id = req.headers.get("webhook-id") ?? "", ts = req.headers.get("webhook-timestamp") ?? "", sigs = req.headers.get("webhook-signature") ?? "";
+  if (!id || !ts || !sigs || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+  const raw = Uint8Array.from(atob(secret.replace(/^whsec_/, "")), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mine = b64(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${id}.${ts}.${body}`)));
+  return sigs.split(" ").some(s => { const [v, sig] = s.split(","); return v === "v1" && !!sig && safeEqual(sig, mine); });
 }
+
+// ---------- the Dodo product for the current price ----------
+let productCache: { cents: number; id: string } | null = null;
+async function productFor(cents: number) {
+  if (productCache?.cents === cents) return productCache.id;
+  const list = await dodo(`/products?recurring=true&archived=false&page_size=100`);
+  const items: any[] = list?.items ?? [];
+  const hit = items.find(p => p?.metadata?.hiredlight === "full" && Number(p.price) === cents);
+  let id = hit?.product_id;
+  if (!id) {
+    const made = await dodo("/products", { method: "POST", body: JSON.stringify({
+      name: "Hiredlight Full", description: "Every job match, every day. Billed monthly, cancel anytime.", tax_category: "saas",
+      price: { type: "recurring_price", price: cents, currency: "USD", discount: 0, purchasing_power_parity: false, tax_inclusive: false,
+        payment_frequency_count: 1, payment_frequency_interval: "Month", subscription_period_count: 10, subscription_period_interval: "Year" },
+      metadata: { hiredlight: "full" } }) });
+    id = made?.product_id;
+  }
+  if (!id) throw new Error("no Dodo product");
+  productCache = { cents, id };
+  return id;
+}
+
+// Dodo status -> ours (paid statuses in the engine: active, on_trial, past_due).
+const STATUS: Record<string, string> = { active: "active", past_due: "past_due", on_hold: "past_due", paused: "paused", cancelled: "cancelled", expired: "cancelled", failed: "cancelled" };
 
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
@@ -53,57 +75,46 @@ Deno.serve(async req => {
   try {
     if (route === "/webhook") {
       const body = await req.text();
-      const secret = Deno.env.get("PADDLE_WEBHOOK_SECRET") ?? "";
-      if (!secret || !(await verifyPaddle(req.headers.get("paddle-signature") ?? "", body, secret))) return json({ error: "bad signature" }, 401);
+      const secret = Deno.env.get("DODO_WEBHOOK_SECRET") ?? "";
+      if (!secret || !(await verify(req, body, secret))) return json({ error: "bad signature" }, 401);
       const event = JSON.parse(body);
-      if (!String(event.event_type ?? "").startsWith("subscription.")) return json({ received: true });
+      if (!String(event.type ?? "").startsWith("subscription.")) return json({ received: true });
       const s = event.data ?? {};
-      let userId = s.custom_data?.user_id ? String(s.custom_data.user_id) : "";
-      if (!userId) userId = (await db(`subscriptions?provider_subscription_id=eq.${encodeURIComponent(s.id)}&select=user_id`))?.[0]?.user_id ?? "";
+      const status = STATUS[s.status];
+      if (!status) return json({ received: true }); // pending: nothing to record yet
+      let userId = s.metadata?.user_id ? String(s.metadata.user_id) : "";
+      if (!userId) userId = (await db(`subscriptions?provider_subscription_id=eq.${encodeURIComponent(s.subscription_id)}&select=user_id`))?.[0]?.user_id ?? "";
       if (!userId) return json({ error: "unlinked subscription" }, 422);
-      const status = s.status === "trialing" ? "on_trial" : s.status === "canceled" ? "cancelled" : s.status; // active, past_due, paused
       await db("subscriptions?on_conflict=user_id", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify({
-        user_id: userId, provider_customer_id: s.customer_id ?? null, provider_subscription_id: s.id, status,
-        current_period_end: s.current_billing_period?.ends_at ?? s.next_billed_at ?? null,
-        trial_ends_at: s.status === "trialing" ? (s.current_billing_period?.ends_at ?? null) : null,
-        test_mode: PADDLE_API.includes("sandbox"), updated_at: new Date().toISOString() }) });
+        user_id: userId, provider_customer_id: s.customer?.customer_id ?? null, provider_subscription_id: s.subscription_id, status,
+        current_period_end: s.next_billing_date ?? null, trial_ends_at: null, test_mode: !LIVE, updated_at: new Date().toISOString() }) });
       return json({ received: true });
-    }
-
-    // Public: the Paddle client-side token for Paddle.js (meant to be public), fetched so nobody has to copy it.
-    if (route === "/config") {
-      if (!clientToken) {
-        const list = await paddle("client-tokens?status=active");
-        clientToken = list?.data?.[0]?.token ?? "";
-      }
-      return json({ token: clientToken, environment: PADDLE_API.includes("sandbox") ? "sandbox" : "production" });
     }
 
     const user = await currentUser(req);
     if (!user?.id) return json({ error: "Please sign in again." }, 401);
+    if (!Deno.env.get("DODO_API_KEY")) return json({ error: "Payments aren't switched on yet." }, 503);
 
     if (route === "/checkout") {
       const s = Object.fromEntries((await db("settings?select=key,value")).map((r: { key: string; value: unknown }) => [r.key, r.value]));
-      const cents = String(Math.round(Number(s.price_monthly_usd ?? 9) * 100));
-      const trial = s.trial_enabled && s.trial_card_required && Number(s.trial_days) > 0 ? { interval: "day", frequency: Number(s.trial_days) } : null;
-      const txn = await paddle("transactions", { method: "POST", body: JSON.stringify({
-        items: [{ quantity: 1, price: {
-          product_id: Deno.env.get("PADDLE_PRODUCT_ID"), description: "Hiredlight monthly", name: "Hiredlight",
-          unit_price: { amount: cents, currency_code: "USD" }, billing_cycle: { interval: "month", frequency: 1 },
-          ...(trial ? { trial_period: trial } : {}) } }],
-        customer: undefined,
-        custom_data: { user_id: user.id, email: user.email },
-        checkout: { url: `${SITE_URL}/checkout.html` } }) });
-      const url = txn?.data?.checkout?.url;
-      if (!url) return json({ error: "Checkout is not configured in Paddle yet." }, 503);
-      return json({ url });
+      const cents = Math.round(Number(s.price_monthly_usd ?? 9) * 100);
+      const trialDays = s.trial_enabled && s.trial_card_required ? Number(s.trial_days) || 0 : 0;
+      const profile = (await db(`profiles?user_id=eq.${user.id}&select=name`))?.[0];
+      const session = await dodo("/checkouts", { method: "POST", body: JSON.stringify({
+        product_cart: [{ product_id: await productFor(cents), quantity: 1 }],
+        customer: { email: user.email, name: profile?.name || user.email.split("@")[0] },
+        return_url: `${SITE_URL}/account.html?checkout=done#plan`,
+        metadata: { user_id: user.id },
+        ...(trialDays ? { subscription_data: { trial_period_days: trialDays } } : {}) }) });
+      if (!session?.checkout_url) return json({ error: "Checkout isn't available right now." }, 503);
+      return json({ url: session.checkout_url });
     }
 
     if (route === "/portal") {
       const customerId = (await db(`subscriptions?user_id=eq.${user.id}&select=provider_customer_id`))?.[0]?.provider_customer_id;
       if (!customerId) return json({ error: "No billing account yet." }, 404);
-      const session = await paddle(`customers/${encodeURIComponent(customerId)}/portal-sessions`, { method: "POST", body: "{}" });
-      return json({ url: session?.data?.urls?.general?.overview });
+      const portal = await dodo(`/customers/${encodeURIComponent(customerId)}/customer-portal/session`, { method: "POST", body: JSON.stringify({ return_url: `${SITE_URL}/account.html#plan` }) });
+      return json({ url: portal?.link });
     }
     return json({ error: "not found" }, 404);
   } catch (e) {

@@ -3,9 +3,9 @@ name: Hiredlight setup
 # One click (Actions > Hiredlight setup > Run workflow) does the account plumbing:
 #  - applies new database changes in supabase/migrations
 #  - deploys the billing and unsubscribe functions and sets their secrets
-#  - connects the Paddle webhook (and stores its signing secret where only the function can read it)
+#  - connects the Dodo Payments webhook (and stores its signing secret where only the function can read it)
 #  - optionally makes an email address admin
-# Needs repo secrets: SUPABASE_ACCESS_TOKEN (supabase.com/dashboard/account/tokens) and, for billing, PADDLE_API_KEY.
+# Needs repo secrets: SUPABASE_ACCESS_TOKEN (supabase.com/dashboard/account/tokens) and, for billing, DODO_API_KEY.
 on:
   workflow_dispatch:
     inputs:
@@ -20,8 +20,7 @@ on:
 env:
   PROJECT_REF: krkcaeagjtznkdanqvyd
   SITE_URL: https://hiredlight.sort3d.space
-  PADDLE_ENV: production
-  PADDLE_PRODUCT_ID: pro_01m916w22kc2rzvmdehvcr4b7n
+  DODO_ENV: live
   SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
 jobs:
@@ -68,34 +67,34 @@ jobs:
         with:
           version: latest
 
-      - name: Connect Paddle webhook
-        id: paddle
+      - name: Connect Dodo Payments webhook
+        id: dodo
         if: env.SKIP != '1'
         continue-on-error: true
         env:
-          PADDLE_API_KEY: ${{ secrets.PADDLE_API_KEY }}
+          DODO_API_KEY: ${{ secrets.DODO_API_KEY }}
         run: |
           set +e
-          if [ -z "$PADDLE_API_KEY" ]; then echo "PADDLE_API_KEY not set: skipping billing."; exit 0; fi
-          api=https://api.paddle.com; [ "$PADDLE_ENV" = "production" ] || api=https://sandbox-api.paddle.com
+          if [ -z "$DODO_API_KEY" ]; then echo "DODO_API_KEY not set: skipping billing."; exit 0; fi
+          api=https://live.dodopayments.com; [ "$DODO_ENV" = "test" ] && api=https://test.dodopayments.com
           hook="https://$PROJECT_REF.supabase.co/functions/v1/billing/webhook"
-          call() { curl -s -w '\n%{http_code}' "$@" -H "Authorization: Bearer $PADDLE_API_KEY" -H "content-type: application/json"; }
-          res=$(call "$api/notification-settings"); code=${res##*$'\n'}; list=${res%$'\n'*}
-          echo "List destinations: HTTP $code"
-          if [ "$code" != "200" ]; then echo "::warning::Paddle refused to list webhooks (HTTP $code): $(echo "$list" | jq -c '.error // .' 2>/dev/null | head -c 300). Check the API key's permissions."; exit 0; fi
-          id=$(echo "$list" | jq -r --arg u "$hook" '[.data[] | select(.destination == $u)][0].id // empty')
+          call() { curl -s -w '\n%{http_code}' "$@" -H "Authorization: Bearer $DODO_API_KEY" -H "content-type: application/json"; }
+          res=$(call "$api/webhooks?limit=100"); code=${res##*$'\n'}; list=${res%$'\n'*}
+          echo "List webhooks: HTTP $code"
+          if [ "$code" != "200" ]; then echo "::warning::Dodo refused to list webhooks (HTTP $code): $(echo "$list" | head -c 300). Check the API key."; exit 0; fi
+          id=$(echo "$list" | jq -r --arg u "$hook" '[(.data // .items // [])[] | select(.url == $u)][0].id // empty')
           if [ -z "$id" ]; then
-            body=$(jq -n --arg u "$hook" '{description:"Hiredlight subscriptions", type:"url", destination:$u, api_version:1, traffic_source:"platform",
-              subscribed_events:["subscription.created","subscription.updated","subscription.activated","subscription.trialing","subscription.past_due","subscription.paused","subscription.resumed","subscription.canceled"]}')
-            res=$(call -X POST "$api/notification-settings" -d "$body"); code=${res##*$'\n'}; out=${res%$'\n'*}
-            echo "Create destination: HTTP $code"
-            if [ "$code" != "201" ] && [ "$code" != "200" ]; then echo "::warning::Paddle refused to create the webhook (HTTP $code): $(echo "$out" | jq -c '.error // .' 2>/dev/null | head -c 300)"; exit 0; fi
-            id=$(echo "$out" | jq -r '.data.id')
+            body=$(jq -n --arg u "$hook" '{url:$u, description:"Hiredlight subscriptions",
+              filter_types:["subscription.active","subscription.renewed","subscription.updated","subscription.on_hold","subscription.past_due","subscription.paused","subscription.unpaused","subscription.cancelled","subscription.failed","subscription.expired","subscription.plan_changed"]}')
+            res=$(call -X POST "$api/webhooks" -d "$body"); code=${res##*$'\n'}; out=${res%$'\n'*}
+            echo "Create webhook: HTTP $code"
+            if [ "$code" != "201" ] && [ "$code" != "200" ]; then echo "::warning::Dodo refused to create the webhook (HTTP $code): $(echo "$out" | head -c 300)"; exit 0; fi
+            id=$(echo "$out" | jq -r '.id')
           fi
-          echo "Webhook destination: $id"
-          res=$(call "$api/notification-settings/$id"); code=${res##*$'\n'}; one=${res%$'\n'*}
-          secret=$(echo "$one" | jq -r '.data.endpoint_secret_key // empty')
-          if [ -z "$secret" ]; then echo "::warning::Paddle did not return the webhook signing secret (HTTP $code). Fields: $(echo "$one" | jq -c '.data | keys' 2>/dev/null)"; exit 0; fi
+          echo "Webhook: $id"
+          res=$(call "$api/webhooks/$id/secret"); code=${res##*$'\n'}; one=${res%$'\n'*}
+          secret=$(echo "$one" | jq -r '.secret // empty')
+          if [ -z "$secret" ]; then echo "::warning::Dodo did not return the webhook secret (HTTP $code)."; exit 0; fi
           echo "::add-mask::$secret"
           echo "secret=$secret" >> "$GITHUB_OUTPUT"
           echo "Got the webhook signing secret."
@@ -103,15 +102,15 @@ jobs:
       - name: Set function secrets
         if: env.SKIP != '1'
         env:
-          PADDLE_API_KEY: ${{ secrets.PADDLE_API_KEY }}
+          DODO_API_KEY: ${{ secrets.DODO_API_KEY }}
           UNSUBSCRIBE_SECRET: ${{ secrets.UNSUBSCRIBE_SECRET }}
-          PADDLE_WEBHOOK_SECRET: ${{ steps.paddle.outputs.secret }}
+          DODO_WEBHOOK_SECRET: ${{ steps.dodo.outputs.secret }}
         run: |
           # SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are given to functions by Supabase itself.
-          args=("SITE_URL=$SITE_URL" "PADDLE_ENV=$PADDLE_ENV" "PADDLE_PRODUCT_ID=$PADDLE_PRODUCT_ID")
+          args=("SITE_URL=$SITE_URL" "DODO_ENV=$DODO_ENV")
           [ -n "$UNSUBSCRIBE_SECRET" ] && args+=("UNSUBSCRIBE_SECRET=$UNSUBSCRIBE_SECRET")
-          [ -n "$PADDLE_API_KEY" ] && args+=("PADDLE_API_KEY=$PADDLE_API_KEY")
-          [ -n "$PADDLE_WEBHOOK_SECRET" ] && args+=("PADDLE_WEBHOOK_SECRET=$PADDLE_WEBHOOK_SECRET")
+          [ -n "$DODO_API_KEY" ] && args+=("DODO_API_KEY=$DODO_API_KEY")
+          [ -n "$DODO_WEBHOOK_SECRET" ] && args+=("DODO_WEBHOOK_SECRET=$DODO_WEBHOOK_SECRET")
           supabase secrets set --project-ref "$PROJECT_REF" --yes "${args[@]}" > /dev/null && echo "Function secrets set: ${#args[@]}"
 
       - name: Deploy functions

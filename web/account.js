@@ -17,6 +17,17 @@ async function load() {
   profile = profile || {};
   draw();
   $("main").hidden = false;
+  // Back from Dodo's checkout: the webhook usually lands within seconds, so look again briefly.
+  if (new URLSearchParams(location.search).get("checkout") === "done") {
+    note($("billMsg"), "Thanks! Your payment went through. Your plan updates here in a few seconds.");
+    for (let i = 0; i < 6 && sub?.status !== "active"; i++) {
+      await new Promise(r => setTimeout(r, 2500));
+      sub = (await sb.from("subscriptions").select("*").eq("user_id", user.id).maybeSingle()).data;
+    }
+    draw();
+    if (sub?.status === "active") note($("billMsg"), "You're on the full plan. Every match, every day.");
+    history.replaceState(null, "", location.pathname + "#plan");
+  }
   if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
 }
 
