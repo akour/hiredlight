@@ -30,11 +30,23 @@ export function parseSynonyms(text) {
   return map;
 }
 
+// Work mode from the title and location first, then from clear phrases in the description;
+// a job that says nothing is "unknown" (shown as "Not stated"), never assumed to be on-site.
 export function detectMode(job) {
-  const text = `${job.title} ${job.location}`;
-  if (hasTerm(text, "remote") || hasTerm(text, "anywhere")) return "remote";
-  if (hasTerm(text, "hybrid")) return "hybrid";
-  return "onsite";
+  const head = `${job.title} ${job.location}`;
+  if (hasTerm(head, "remote") || hasTerm(head, "anywhere") || hasTerm(head, "work from home")) return "remote";
+  if (hasTerm(head, "hybrid")) return "hybrid";
+  if (hasTerm(head, "on-site") || hasTerm(head, "onsite") || hasTerm(head, "in office") || hasTerm(head, "in-office")) return "onsite";
+  const body = String(job.content || "").slice(0, 3000);
+  if (/\b(fully remote|100% remote|remote[- ]first|remote position|remote role|this (role|position) is remote|work from anywhere)\b/i.test(body)) return "remote";
+  if (/\b(hybrid (role|position|work|model|schedule)|\d days? (a|per) week in (the )?office)\b/i.test(body)) return "hybrid";
+  if (/\b(on-?site (role|position)|in-office|office-based|this role is based in our)\b/i.test(body)) return "onsite";
+  return "unknown";
+}
+
+// Some employers post the same job under several links: one per title, company and place.
+export function dedupeKey(job) {
+  return `${normalize(job.title)}|${normalize(job.company)}|${normalize(job.location)}`;
 }
 
 export function ageInDays(firstSeen, now = new Date()) {

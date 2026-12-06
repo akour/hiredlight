@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { scoreJob, parseSynonyms, entitlement, detectMode } from "./matching.mjs";
+import { scoreJob, parseSynonyms, entitlement, detectMode, dedupeKey } from "./matching.mjs";
 
 const now = new Date("2026-12-04T12:00:00Z");
 const settings = { min_score: 55, freshness_days: 30, synonyms: "machine learning engineer = ml engineer, applied scientist\nai product manager = product manager" };
@@ -54,6 +54,15 @@ test("jobs outside the chosen places stay, marked to go after the rest", () => {
 test("synonym parsing and mode detection", () => {
   assert.deepEqual(parseSynonyms("a = b, c\nbad line")["a"], ["b", "c"]);
   assert.equal(detectMode({ title: "Engineer", location: "Remote, EU" }), "remote");
+  assert.equal(detectMode({ title: "Engineer", location: "London" }), "unknown", "silence is not on-site");
+  assert.equal(detectMode({ title: "Engineer", location: "London", content: "This is a hybrid role with 3 days a week in the office." }), "hybrid");
+  assert.equal(detectMode({ title: "Engineer", location: "Berlin", content: "We are a remote-first team." }), "remote");
+  assert.equal(detectMode({ title: "Engineer", location: "Paris", content: "This is an on-site role in Paris." }), "onsite");
+});
+
+test("duplicate postings share one key", () => {
+  assert.equal(dedupeKey({ title: "Product Marketing Manager", company: "Linear", location: "London" }),
+    dedupeKey({ title: "Product  Marketing Manager ", company: "linear", location: "London" }));
 });
 
 test("entitlement follows admin settings", () => {

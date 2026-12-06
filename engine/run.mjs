@@ -4,7 +4,7 @@
 //  3. Every run: email people whose chosen local hour is now, top N matches, rest on the website.
 import { createHmac } from "node:crypto";
 import { discoverCompanyJobs } from "./sources.mjs";
-import { scoreJob, detectMode, entitlement, parseSynonyms } from "./matching.mjs";
+import { scoreJob, detectMode, entitlement, parseSynonyms, dedupeKey } from "./matching.mjs";
 import { db, upsert, allRows, loadSettings, configured } from "./db.mjs";
 import { buildEmail } from "./email.mjs";
 
@@ -71,10 +71,12 @@ for (const p of profiles) {
   // Free users get their small daily batch once, on the day's collection run.
   if (access.level === "free" && !report.refreshed) { fresh[p.user_id] = access; continue; }
   let rows = [];
+  const seen = new Set();
   for (const job of openJobs) {
     if (hidden.has(`${p.user_id}|${job.url}`)) continue;
+    const key = dedupeKey(job); if (seen.has(key)) continue;
     const m = scoreJob(job, p, scoring, now);
-    if (m) rows.push({ user_id: p.user_id, job_url: job.url, score: m.score, why: m.why, outside: m.outside });
+    if (m) { seen.add(key); rows.push({ user_id: p.user_id, job_url: job.url, score: m.score, why: m.why, outside: m.outside }); }
   }
   rows.sort((a, b) => a.outside - b.outside || b.score - a.score);
   if (access.level === "free") rows = rows.slice(0, access.cap);

@@ -5,7 +5,7 @@
 // POST /match (signed-in user), body { replace?: true } -> { matched, total }
 //   replace: the picks changed, so first drop matches that were never emailed (they were for the old picks).
 // matching.mjs is copied here from engine/matching.mjs at deploy time (see .github/workflows/setup.yml).
-import { scoreJob, entitlement, parseSynonyms } from "./matching.mjs";
+import { scoreJob, entitlement, parseSynonyms, dedupeKey } from "./matching.mjs";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
@@ -52,8 +52,9 @@ async function preview(raw: any) {
   }
   const s = jobsCache.settings;
   const scoring = { min_score: s.min_score, freshness_days: s.freshness_days, synonyms: parseSynonyms(s.synonyms) };
-  const hits = [];
-  for (const job of jobsCache.jobs) { const m = scoreJob(job, picks, scoring, now); if (m) hits.push({ score: m.score, outside: !!m.outside, title: job.title, company: job.company, location: job.location }); }
+  const hits = [], seen = new Set();
+  for (const job of jobsCache.jobs) {
+    const key = dedupeKey(job); if (seen.has(key)) continue; seen.add(key); const m = scoreJob(job, picks, scoring, now); if (m) hits.push({ score: m.score, outside: !!m.outside, title: job.title, company: job.company, location: job.location }); }
   hits.sort((a, b) => Number(a.outside) - Number(b.outside) || b.score - a.score);
   return { total: hits.length, sample: hits.slice(0, 3).map(({ title, company, location }) => ({ title, company, location })) };
 }
@@ -83,9 +84,12 @@ Deno.serve(async req => {
     const hidden = new Set((await db(`tracking?user_id=eq.${user.id}&status=eq.not_relevant&select=job_url`)).map((t: { job_url: string }) => t.job_url));
 
     let rows: { user_id: string; job_url: string; score: number; why: string; outside: boolean }[] = [];
+    const seen = new Set();
     for (const job of jobs) {
       if (hidden.has(job.url)) continue;
+      const key = dedupeKey(job); if (seen.has(key)) continue;
       const m = scoreJob(job, profile, scoring, now);
+      if (m) seen.add(key);
       if (m) rows.push({ user_id: user.id, job_url: job.url, score: m.score, why: m.why, outside: !!m.outside });
     }
     rows.sort((a, b) => Number(a.outside) - Number(b.outside) || b.score - a.score);
