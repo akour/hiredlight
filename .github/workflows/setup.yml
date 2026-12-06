@@ -20,7 +20,7 @@ on:
 env:
   PROJECT_REF: krkcaeagjtznkdanqvyd
   SITE_URL: https://hiredlight.sort3d.space
-  DODO_ENV: live
+  DODO_ENV: test   # switch to live once a live-mode DODO_API_KEY is saved
   SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
 jobs:
