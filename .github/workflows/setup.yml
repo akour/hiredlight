@@ -62,6 +62,23 @@ jobs:
           n=$(echo "$out" | jq 'length')
           if [ "$n" = "0" ]; then echo "::warning::No new admin added. Has $email signed up and confirmed? (Or it's already admin.)"; else echo "Admin added: $email"; fi
 
+      - name: Send sign-up emails through Resend
+        # Supabase's built-in mailer is for testing (2 emails an hour, team members only), so real sign-ups,
+        # password resets and invites go out through Resend from hired@sort3d.space.
+        if: env.SKIP != '1'
+        continue-on-error: true
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          set +e
+          if [ -z "$RESEND_API_KEY" ]; then echo "RESEND_API_KEY not set: skipping."; exit 0; fi
+          body=$(jq -n --arg p "$RESEND_API_KEY" '{smtp_host:"smtp.resend.com", smtp_port:"465", smtp_user:"resend", smtp_pass:$p,
+            smtp_admin_email:"hired@sort3d.space", smtp_sender_name:"Hiredlight", smtp_max_frequency:30, rate_limit_email_sent:60}')
+          code=$(curl -s -o /tmp/auth.json -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" -d "$body")
+          echo "Auth email settings: HTTP $code"
+          jq -c '{smtp_host, smtp_admin_email, smtp_sender_name, rate_limit_email_sent}' /tmp/auth.json 2>/dev/null || head -c 300 /tmp/auth.json
+
       - uses: supabase/setup-cli@v1
         if: env.SKIP != '1'
         with:
