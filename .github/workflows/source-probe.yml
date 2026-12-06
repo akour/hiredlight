@@ -1,0 +1,36 @@
+name: Source probe
+# Manual: tries the usual hiring-system addresses for companies whose career pages stopped working.
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          set +e
+          ua="Mozilla/5.0 (compatible; HiredlightBot/1.0; +https://hiredlight.sort3d.space)"
+          try() { # name type url count_expr
+            out=$(curl -s -m 20 -A "$ua" -w '\n%{http_code}' "$3"); code=${out##*$'\n'}; body=${out%$'\n'*}
+            if [ "$code" = "200" ]; then n=$(echo "$body" | jq "$4" 2>/dev/null); [ -n "$n" ] && [ "$n" != "null" ] && [ "$n" != "0" ] && echo "FOUND | $1 | $2 | $3 | jobs=$n"; fi
+          }
+          probe() { # name slug...
+            name=$1; shift
+            for s in "$@"; do
+              try "$name" greenhouse "https://boards-api.greenhouse.io/v1/boards/$s/jobs" '.jobs | length'
+              try "$name" lever "https://api.lever.co/v0/postings/$s?mode=json" 'length'
+              try "$name" ashby "https://api.ashbyhq.com/posting-api/job-board/$s" '.jobs | length'
+              try "$name" smartrecruiters "https://api.smartrecruiters.com/v1/companies/$s/postings" '.totalFound'
+              try "$name" workable "https://apply.workable.com/api/v1/widget/accounts/$s" '.jobs | length'
+            done
+          }
+          probe "Mistral AI" mistral mistralai mistral-ai
+          probe "Webflow" webflow
+          probe "Canva" canva Canva
+          probe "Epic Games" epicgames epic-games EpicGames
+          probe "Adjust" adjust adjustgmbh
+          probe "AppsFlyer" appsflyer AppsFlyer
+          probe "SafetyWing" safetywing
+          probe "Tactile Games" tactilegames tactile-games tactile
+          probe "Goodgame Studios" goodgamestudios goodgame Stillfront stillfront
+          probe "2K" 2k 2K take2 take-two TakeTwoInteractiveSoftware
+          echo "Product Madness (Workday, HTTP 429 = rate limited):"; curl -s -o /dev/null -w '%{http_code}\n' -m 20 -A "$ua" "https://aristocrat.wd3.myworkdayjobs.com/AristocratExternalCareersSite"
+          echo "probe done"
