@@ -1,0 +1,22 @@
+name: Dodo go-live helper
+# Manual: checks the live Hiredlight product and creates a single-use 100% code (GOLIVE100) for Dodo's $0 live payment check.
+on: workflow_dispatch
+jobs:
+  golive:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          DODO_API_KEY: ${{ secrets.DODO_API_KEY }}
+        run: |
+          set +e
+          api=https://live.dodopayments.com
+          call() { curl -s -w '\n%{http_code}' "$@" -H "Authorization: Bearer $DODO_API_KEY" -H "content-type: application/json"; }
+          res=$(call "$api/products?recurring=true&archived=false&page_size=100"); code=${res##*$'\n'}; body=${res%$'\n'*}
+          echo "Products: HTTP $code"; echo "$body" | jq -c '.items[]? | {product_id, name, price, metadata}'
+          pid=$(echo "$body" | jq -r '[.items[]? | select(.metadata.hiredlight == "full")][0].product_id // empty')
+          res=$(call "$api/discounts?page_size=100"); code=${res##*$'\n'}; body=${res%$'\n'*}
+          echo "List discounts: HTTP $code"
+          if echo "$body" | jq -e '.items[]? | select(.code == "GOLIVE100")' >/dev/null 2>&1; then echo "GOLIVE100 already exists"; exit 0; fi
+          req=$(jq -n --arg p "$pid" '{code:"GOLIVE100", name:"Go-live $0 check", type:"percentage", amount:10000, usage_limit:1, subscription_cycles:1} + (if $p != "" then {restricted_to:[$p]} else {} end)')
+          res=$(call -X POST "$api/discounts" -d "$req"); code=${res##*$'\n'}; body=${res%$'\n'*}
+          echo "Create discount: HTTP $code"; echo "$body" | jq -c '{discount_id, code, type, amount, usage_limit, subscription_cycles} // .' 2>/dev/null || echo "$body" | head -c 300
