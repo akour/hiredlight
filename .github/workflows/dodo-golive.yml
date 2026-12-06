@@ -14,6 +14,13 @@ jobs:
           res=$(call "$api/products?recurring=true&archived=false&page_size=100"); code=${res##*$'\n'}; body=${res%$'\n'*}
           echo "Products: HTTP $code"; echo "$body" | jq -c '.items[]? | {product_id, name, price, metadata}'
           pid=$(echo "$body" | jq -r '[.items[]? | select(.metadata.hiredlight == "full")][0].product_id // empty')
+          echo "== Recent payments"
+          res=$(call "$api/payments?page_size=5"); code=${res##*$'\n'}; body=${res%$'\n'*}
+          echo "List payments: HTTP $code"
+          for id in $(echo "$body" | jq -r '.items[]?.payment_id'); do
+            one=$(curl -s "$api/payments/$id" -H "Authorization: Bearer $DODO_API_KEY")
+            echo "$one" | jq -c '{created_at, status, total_amount, currency, discount_id, card_network, card_type, three_ds_status, error_code, error_message, payment_method_type}'
+          done
           res=$(call "$api/discounts?page_size=100"); code=${res##*$'\n'}; body=${res%$'\n'*}
           echo "List discounts: HTTP $code"
           if echo "$body" | jq -e '.items[]? | select(.code == "GOLIVE100")' >/dev/null 2>&1; then echo "GOLIVE100 already exists"; exit 0; fi
