@@ -45,9 +45,10 @@ function draw() {
     ? ["Every match, every day", sub?.current_period_end ? `Renews on ${new Date(sub.current_period_end).toLocaleDateString()}` : "", "Change your card or cancel anytime under Manage billing"].filter(Boolean)
     : pricingLines(settings);
   $("planList").innerHTML = lines.map(l => `<li>${esc(l)}</li>`).join("");
-  const managed = !!sub?.provider_customer_id;
-  $("planActions").innerHTML = managed ? `<button type="button" id="portal">Manage billing</button>`
-    : sub?.status === "active" ? "" : `<button type="button" class="acc" id="checkout">Upgrade, ${money(settings.price_monthly_usd)}/month</button>
+  // Paying (or payment due): manage billing. Anyone else, including after a failed or cancelled payment: upgrade.
+  const paying = ["active", "past_due", "paused"].includes(sub?.status);
+  $("planActions").innerHTML = paying ? (sub?.provider_customer_id ? `<button type="button" id="portal">Manage billing</button>` : "")
+    : `<button type="button" class="acc" id="checkout">Upgrade, ${money(settings.price_monthly_usd)}/month</button>
       <button type="button" class="link" id="codeToggle">Have a code?</button>
       <span id="codeBox" hidden style="display:inline-flex;gap:8px;align-items:center"><input type="text" id="promo" placeholder="Code" maxlength="40" style="width:150px;text-transform:uppercase" aria-label="Promo code"><button type="button" id="codeGo">Apply and upgrade</button></span>`;
   const go = a => billing(a).catch(e => note($("billMsg"), e.message, true));
