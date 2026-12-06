@@ -1,0 +1,17 @@
+name: Email check
+# Manual: asks Resend what happened to the most recent emails (delivered, bounced, ...) and checks the sending domain.
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recent emails and domain status
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          set +e
+          h=(-H "Authorization: Bearer $RESEND_API_KEY")
+          echo "== Domains"; curl -s "${h[@]}" https://api.resend.com/domains | jq -c '.data[]? | {name, status, region}'
+          echo "== Recent emails"
+          curl -s "${h[@]}" "https://api.resend.com/emails?limit=10" | jq -c '.data[]? | {created_at, from, to: (.to | map(sub("^(?<a>..)[^@]*"; "\(.a)***"))), subject, last_event}'
+          echo "== Raw list status"; curl -s -o /dev/null -w '%{http_code}\n' "${h[@]}" "https://api.resend.com/emails?limit=1"
