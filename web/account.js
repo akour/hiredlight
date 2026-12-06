@@ -40,7 +40,11 @@ function draw() {
 
   $("planBadge").textContent = plan.badge; $("planBadge").className = `badge ${plan.key}`;
   $("planText").textContent = plan.text;
-  $("planList").innerHTML = pricingLines(settings).map(l => `<li>${esc(l)}</li>`).join("");
+  // Paying people see what they have and when it renews, not the trial and free-plan pitch.
+  const lines = plan.key === "full"
+    ? ["Every match, every day", sub?.current_period_end ? `Renews on ${new Date(sub.current_period_end).toLocaleDateString()}` : "", "Change your card or cancel anytime under Manage billing"].filter(Boolean)
+    : pricingLines(settings);
+  $("planList").innerHTML = lines.map(l => `<li>${esc(l)}</li>`).join("");
   const managed = !!sub?.provider_customer_id;
   $("planActions").innerHTML = managed ? `<button type="button" id="portal">Manage billing</button>`
     : sub?.status === "active" ? "" : `<button type="button" class="acc" id="checkout">Upgrade, ${money(settings.price_monthly_usd)}/month</button>`;
