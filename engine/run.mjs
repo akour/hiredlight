@@ -1,4 +1,4 @@
-// Hiredlight daily engine. Runs hourly from GitHub Actions (free).
+// Sorted daily engine. Runs hourly from GitHub Actions (free).
 //  1. Once a day: collect jobs from every active company source, mark vanished jobs closed.
 //  2. Every run: match open jobs to every person's picks (rule-based, no AI).
 //  3. Every run: email people whose chosen local hour is now, top N matches, rest on the website.
@@ -8,7 +8,7 @@ import { scoreJob, detectMode, entitlement, parseSynonyms, dedupeKey } from "./m
 import { db, upsert, allRows, loadSettings, configured } from "./db.mjs";
 import { buildEmail } from "./email.mjs";
 
-const { RESEND_API_KEY, EMAIL_FROM = "Hiredlight <jobs@example.com>", SITE_URL = "http://localhost:8080", UNSUBSCRIBE_SECRET = "", FORCE_REFRESH } = process.env;
+const { RESEND_API_KEY, EMAIL_FROM = "Sorted <jobs@example.com>", SITE_URL = "http://localhost:8080", UNSUBSCRIBE_SECRET = "", FORCE_REFRESH } = process.env;
 const now = new Date();
 const today = now.toISOString().slice(0, 10);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

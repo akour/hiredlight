@@ -1,6 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap");
 
-/* Hiredlight design system v2: see docs/DESIGN.md */
+/* Sorted design system v2: see docs/DESIGN.md */
 :root{
   color-scheme:light dark;
   --bg:light-dark(#ffffff,#0a0a0b);

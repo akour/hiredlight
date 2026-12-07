@@ -1,4 +1,4 @@
-/* Dot, the orange light: Hiredlight's mascot.
+/* Dot, the orange light: Sorted's mascot.
    Any element with class "dot" becomes Dot: <span class="dot" data-mood="lit" data-size="96"></span>
    Moods: calm (default), lit, search, wink, hmm, sleep. Dot's eyes follow the pointer,
    blink now and then, and Dot talks when tapped (add data-talk to make it a button). */
@@ -71,7 +71,7 @@
     if (el.hasAttribute("data-talk")) {
       el.setAttribute("role", "button");
       el.tabIndex = 0;
-      if (!el.getAttribute("aria-label")) el.setAttribute("aria-label", "Dot, the Hiredlight light. Say hi");
+      if (!el.getAttribute("aria-label")) el.setAttribute("aria-label", "Dot, the Sorted light. Say hi");
       const poke = () => {
         el.classList.remove("hop"); void el.offsetWidth; el.classList.add("hop");
         const before = el.dataset.mood;

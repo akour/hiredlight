@@ -1,6 +1,6 @@
 // Job-board fetchers, reused from the Habibi Jobs engine (habibiapps-website/available-jobs/scripts/company-sources.mjs).
 // Official public job-board APIs: Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday; plus JSON-LD on career pages.
-const USER_AGENT = "Hiredlight-Jobs/1.0 (+https://github.com/akour/hiredlight)";
+const USER_AGENT = "Sorted-Jobs/1.0 (+https://github.com/akour/hiredlight)";
 const REQUEST_TIMEOUT_MS = 10000;
 const POLITE_DELAY_MS = 1000;
 

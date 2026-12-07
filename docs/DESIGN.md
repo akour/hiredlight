@@ -1,4 +1,4 @@
-# Hiredlight design system (v2, Dec 2026)
+# Sorted design system (v2, Dec 2026)
 
 Owner: Senior UX Designer. Built by: Senior Front-end Designer. Status: in use on every page.
 

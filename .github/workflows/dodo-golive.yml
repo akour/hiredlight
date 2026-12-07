@@ -1,5 +1,5 @@
 name: Dodo go-live helper
-# Manual: checks the live Hiredlight product and creates a single-use 100% code (GOLIVE100) for Dodo's $0 live payment check.
+# Manual: checks the live Sorted product and creates a single-use 100% code (GOLIVE100) for Dodo's $0 live payment check.
 on: workflow_dispatch
 jobs:
   golive:

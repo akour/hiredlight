@@ -55,7 +55,7 @@ async function productFor(cents: number) {
   let id = hit?.product_id;
   if (!id) {
     const made = await dodo("/products", { method: "POST", body: JSON.stringify({
-      name: "Hiredlight Full", description: "Every job match, every day. Billed monthly, cancel anytime.", tax_category: "saas",
+      name: "Sorted Full", description: "Every job match, every day. Billed monthly, cancel anytime.", tax_category: "saas",
       price: { type: "recurring_price", price: cents, currency: "USD", discount: 0, purchasing_power_parity: false, tax_inclusive: false,
         payment_frequency_count: 1, payment_frequency_interval: "Month", subscription_period_count: 10, subscription_period_interval: "Year" },
       metadata: { hiredlight: "full" } }) });

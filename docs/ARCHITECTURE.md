@@ -1,6 +1,6 @@
-# Hiredlight architecture
+# Sorted architecture
 
-Approved spec: "Hiredlight MVP Spec" (Claude Docs, approved 4 Dec 2026). Rules: very simple, no AI, free tiers only, works for any job.
+Approved spec: "Sorted MVP Spec" (Claude Docs, approved 4 Dec 2026). Rules: very simple, no AI, free tiers only, works for any job.
 
 ## Pieces and why
 

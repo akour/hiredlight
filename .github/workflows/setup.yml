@@ -1,6 +1,6 @@
-name: Hiredlight setup
+name: Sorted setup
 
-# One click (Actions > Hiredlight setup > Run workflow) does the account plumbing:
+# One click (Actions > Sorted setup > Run workflow) does the account plumbing:
 #  - applies new database changes in supabase/migrations
 #  - deploys the billing and unsubscribe functions and sets their secrets
 #  - connects the Dodo Payments webhook (and stores its signing secret where only the function can read it)
@@ -83,7 +83,7 @@ jobs:
           set +e
           if [ -z "$RESEND_API_KEY" ]; then echo "RESEND_API_KEY not set: skipping."; exit 0; fi
           body=$(jq -n --arg p "$RESEND_API_KEY" '{smtp_host:"smtp.resend.com", smtp_port:"465", smtp_user:"resend", smtp_pass:$p,
-            smtp_admin_email:"hired@sort3d.space", smtp_sender_name:"Hiredlight", smtp_max_frequency:30, rate_limit_email_sent:60}')
+            smtp_admin_email:"hired@sort3d.space", smtp_sender_name:"Sorted", smtp_max_frequency:30, rate_limit_email_sent:60}')
           code=$(curl -s -o /tmp/auth.json -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" -d "$body")
           echo "Auth email settings: HTTP $code"
@@ -111,7 +111,7 @@ jobs:
           if [ "$code" != "200" ]; then echo "::warning::Dodo refused to list webhooks (HTTP $code): $(echo "$list" | head -c 300). Check the API key."; exit 0; fi
           id=$(echo "$list" | jq -r --arg u "$hook" '[(.data // .items // [])[] | select(.url == $u)][0].id // empty')
           if [ -z "$id" ]; then
-            body=$(jq -n --arg u "$hook" '{url:$u, description:"Hiredlight subscriptions",
+            body=$(jq -n --arg u "$hook" '{url:$u, description:"Sorted subscriptions",
               filter_types:["subscription.active","subscription.renewed","subscription.updated","subscription.on_hold","subscription.past_due","subscription.paused","subscription.unpaused","subscription.cancelled","subscription.failed","subscription.expired","subscription.plan_changed"]}')
             res=$(call -X POST "$api/webhooks" -d "$body"); code=${res##*$'\n'}; out=${res%$'\n'*}
             echo "Create webhook: HTTP $code"

@@ -14,7 +14,7 @@ async function loadSettings() {
 }
 
 function notReady(el) {
-  el.innerHTML = `<div class="panel"><h2>Almost there</h2><p class="muted">Hiredlight is not connected to its database yet. Add the Supabase URL and anon key to <code>web/config.js</code> (see README, step 2).</p></div>`;
+  el.innerHTML = `<div class="panel"><h2>Almost there</h2><p class="muted">Sorted is not connected to its database yet. Add the Supabase URL and anon key to <code>web/config.js</code> (see README, step 2).</p></div>`;
 }
 
 function pricingLines(s) {

@@ -33,7 +33,7 @@ function showAuth() {
     el.hidden = !carried;
     if (carried) el.innerHTML = `Your picks are ready: ${picksSentence(carried)} Sign in and we'll add them to your account.`;
   });
-  document.title = { signin: "Sign in", forgot: "Reset your password", sent: "Check your email" }[mode] + " · Hiredlight";
+  document.title = { signin: "Sign in", forgot: "Reset your password", sent: "Check your email" }[mode] + " · Sorted";
   const first = document.querySelector(`#auth [data-mode="${mode}"] input`);
   if (first && !first.value) setTimeout(() => first.focus(), 0);
 }

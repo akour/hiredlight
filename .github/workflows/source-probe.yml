@@ -7,7 +7,7 @@ jobs:
     steps:
       - run: |
           set +e
-          ua="Mozilla/5.0 (compatible; HiredlightBot/1.0; +https://hiredlight.sort3d.space)"
+          ua="Mozilla/5.0 (compatible; SortedBot/1.0; +https://hiredlight.sort3d.space)"
           try() { # name type url count_expr
             out=$(curl -s -m 20 -A "$ua" -w '\n%{http_code}' "$3"); code=${out##*$'\n'}; body=${out%$'\n'*}
             if [ "$code" = "200" ]; then n=$(echo "$body" | jq "$4" 2>/dev/null); [ -n "$n" ] && [ "$n" != "null" ] && [ "$n" != "0" ] && echo "FOUND | $1 | $2 | $3 | jobs=$n"; fi

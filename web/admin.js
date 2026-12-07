@@ -19,7 +19,7 @@ async function mfa() {
   const { data } = await sb.auth.mfa.listFactors();
   let factor = data?.totp?.find(f => f.status === "verified");
   if (!factor) {
-    const { data: en, error } = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "Hiredlight admin " + Date.now() });
+    const { data: en, error } = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "Sorted admin " + Date.now() });
     if (error) { $("mfaText").textContent = error.message; return; }
     factor = en;
     $("mfaText").textContent = "Scan this with Google Authenticator, 1Password or similar, then type the code. You'll only do this once.";

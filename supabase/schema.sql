@@ -1,4 +1,4 @@
--- Hiredlight database (Supabase, free tier). Run once in the Supabase SQL editor.
+-- Sorted database (Supabase, free tier). Run once in the Supabase SQL editor.
 -- Every business decision lives in public.settings, changed from the admin dashboard and logged.
 
 create extension if not exists pgcrypto;
