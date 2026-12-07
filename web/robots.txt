@@ -5,4 +5,4 @@ Disallow: /account.html
 Disallow: /admin.html
 Disallow: /checkout.html
 Disallow: /unsubscribe.html
-Sitemap: https://hiredlight.sort3d.space/sitemap.xml
+Sitemap: https://sort3d.space/sitemap.xml

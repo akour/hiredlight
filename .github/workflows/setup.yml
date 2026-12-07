@@ -19,7 +19,7 @@ on:
 
 env:
   PROJECT_REF: krkcaeagjtznkdanqvyd
-  SITE_URL: https://hiredlight.sort3d.space
+  SITE_URL: https://sort3d.space
   DODO_ENV: live
   SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
@@ -61,6 +61,16 @@ jobs:
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" -d @-)
           n=$(echo "$out" | jq 'length')
           if [ "$n" = "0" ]; then echo "::warning::No new admin added. Has $email signed up and confirmed? (Or it's already admin.)"; else echo "Admin added: $email"; fi
+
+      - name: Site address for sign-in links
+        # Sign-up, reset and invite links go to the main site; the old hiredlight. address keeps working too.
+        if: env.SKIP != '1'
+        continue-on-error: true
+        run: |
+          body=$(jq -n --arg s "$SITE_URL" '{site_url:$s, uri_allow_list:"https://sort3d.space/**,https://hiredlight.sort3d.space/**,https://*.hiredlight.pages.dev/**"}')
+          code=$(curl -s -o /tmp/site.json -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" -d "$body")
+          echo "Auth site address: HTTP $code"; jq -c '{site_url, uri_allow_list}' /tmp/site.json 2>/dev/null || head -c 300 /tmp/site.json
 
       - name: Send sign-up emails through Resend
         # Supabase's built-in mailer is for testing (2 emails an hour, team members only), so real sign-ups,
