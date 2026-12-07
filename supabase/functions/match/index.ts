@@ -1,3 +1,4 @@
+// Called from https://sort3d.space (main) and https://hiredlight.sort3d.space.
 // Match now: right after someone saves their picks, score today's open jobs for them, so their
 // first matches show up at once instead of with the next hourly run. Same rules as engine/run.mjs.
 // POST /match/preview (anyone), body { picks } -> { total, sample: [{ title, company, location }] }
