@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="favicon.svg" type="image/svg+xml">
 <title>Account · Sorted</title>
-<link rel="stylesheet" href="style.css?v=18"><script src="/theme.js?v=1"></script>
+<link rel="stylesheet" href="style.css?v=19"><script src="/theme.js?v=1"></script>
 </head>
 <body>
 <div class="topbar"><header><a class="logo" href="./"><i></i>Sorted</a><nav id="topnav"></nav></header></div>
 <div class="wrap">
 <main id="main" class="acctpage" hidden>
-    <nav class="acctnav" aria-label="Account sections"><a href="#profile">Profile</a><a href="#plan">Plan</a><a href="#alerts">Match emails</a><a href="#resumeSec" id="resumeNav" hidden>Resume</a><a href="#security">Password</a><a href="#session">Sign out</a></nav>
+    <nav class="acctnav" aria-label="Account sections"><a href="#profile">Profile</a><a href="#plan">Plan</a><a href="#alerts">Match emails</a><a href="#resumeSec" id="resumeNav" hidden>Resume</a><a href="#security">Password</a><a href="#session">Sign out</a><a href="#deleteSec">Delete account</a></nav>
     <div class="acctmain">
     <h1>Account</h1>
     <p class="muted" id="who"></p>
@@ -70,8 +70,22 @@
     </section>
 
     <section class="setrow" id="session" aria-labelledby="h-session">
-      <div class="setlabel"><h2 id="h-session">Sign out</h2><p>To delete your account and all your data, write to hired@sort3d.space.</p></div>
+      <div class="setlabel"><h2 id="h-session">Sign out</h2><p>Sign out of Sorted on this device.</p></div>
       <div class="setbody"><button type="button" id="signout">Sign out</button></div>
+    </section>
+
+    <section class="setrow" id="deleteSec" aria-labelledby="h-delete">
+      <div class="setlabel"><h2 id="h-delete">Delete account</h2><p>Deletes your account, picks, matches, tracked jobs, notes and resume for good, and cancels your plan.</p></div>
+      <div class="setbody">
+        <button type="button" class="danger" id="deleteStart">Delete my account</button>
+        <form id="deleteForm" hidden>
+          <p style="margin:0 0 10px">This can't be undone. Any paid plan is cancelled straight away, with no further charges. To confirm, type <b>DELETE</b>.</p>
+          <label for="deleteConfirm" class="sr">Type DELETE to confirm</label>
+          <input type="text" id="deleteConfirm" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE" style="max-width:220px">
+          <div class="row" style="margin-top:12px"><button class="danger" id="deleteGo" disabled>Delete my account for good</button><button type="button" id="deleteCancel">Keep my account</button></div>
+          <p class="msg" id="deleteMsg" role="status"></p>
+        </form>
+      </div>
     </section>
     </div>
   </main>
@@ -79,7 +93,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=14"></script>
 <script src="common.js?v=14"></script>
-<script src="account.js?v=17"></script>
+<script src="account.js?v=18"></script>
 <script src="legal.js?v=14"></script>
 </body>
 </html>

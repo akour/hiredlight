@@ -54,17 +54,29 @@ with sync_playwright() as pw:
         check(f"phone, {scheme}: no sideways scroll on board", not ph.evaluate("document.documentElement.scrollWidth > innerWidth"))
     old = open_app(b, no_migration=True)
     check("works before the database change", len(texts(old, "select.track.set")) == 5, len(texts(old, "select.track.set")))
-    def account(with_resume):
+    def account(with_resume, delete_reply=None):
         ctx = b.new_context(viewport={"width": 1280, "height": 900}); pg = ctx.new_page()
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.route("**/supabase.js", lambda r: r.fulfill(body=FAKE, content_type="application/javascript"))
         pg.route(lambda url: not url.startswith(BASE) and "supabase.js" not in url, lambda r: r.abort())
+        # registered last so it wins over the block above
+        if delete_reply: pg.route("**/functions/v1/account/delete", lambda r: (sent.append(r.request.post_data), r.fulfill(status=delete_reply[0], body=delete_reply[1], content_type="application/json")))
         pg.goto(BASE + "/account.html" + ("?resume=1" if with_resume else "")); pg.wait_for_timeout(800)
         return pg
     a = account(False)
     check("account: no resume upload offered", a.is_hidden("#resumeSec") and a.locator("input[type=file]").count() == 0)
     a = account(True)
     check("account: existing resume can still be opened and removed", a.is_visible("#resumeSec") and a.is_visible("#resumeRemove") and "cv.pdf" in a.inner_text("#resumeName"))
+    sent = []
+    d = account(False, (502, '{"error":"We couldn\'t cancel your subscription, so nothing was deleted. Please try again in a minute."}'))
+    d.click("#deleteStart"); d.fill("#deleteConfirm", "delete")
+    check("delete: button stays off until DELETE is typed", d.is_disabled("#deleteGo"))
+    d.fill("#deleteConfirm", "DELETE"); d.click("#deleteGo"); d.wait_for_timeout(400)
+    check("delete: a failure is explained and nothing redirects", "nothing was deleted" in d.inner_text("#deleteMsg") and d.url.endswith("/account.html"), d.inner_text("#deleteMsg"))
+    d = account(False, (200, '{"deleted":true}'))
+    d.click("#deleteStart"); d.fill("#deleteConfirm", "DELETE"); d.click("#deleteGo"); d.wait_for_url("**/index.html*"); d.wait_for_timeout(300)
+    check("delete: sends the confirmation", any(x and '"DELETE"' in x for x in sent), sent)
+    check("delete: lands on the homepage with a goodbye note", d.is_visible("#goodbye"))
     b.close()
 
 check("no page errors", not errors, errors)

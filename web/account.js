@@ -121,6 +121,27 @@ $("pwForm").onsubmit = async e => {
 
 $("signout").onclick = async () => { try { Object.keys(localStorage).filter(k => k.startsWith("sorted-cache:")).forEach(k => localStorage.removeItem(k)); } catch {} await sb.auth.signOut(); location.href = "app.html#signin"; };
 
+// ---------- Delete account ----------
+$("deleteStart").onclick = () => { $("deleteStart").hidden = true; $("deleteForm").hidden = false; $("deleteConfirm").focus(); };
+$("deleteCancel").onclick = () => { $("deleteForm").hidden = true; $("deleteStart").hidden = false; $("deleteConfirm").value = ""; $("deleteGo").disabled = true; $("deleteStart").focus(); };
+$("deleteConfirm").oninput = () => { $("deleteGo").disabled = $("deleteConfirm").value.trim() !== "DELETE"; };
+$("deleteForm").onsubmit = async e => {
+  e.preventDefault();
+  if ($("deleteConfirm").value.trim() !== "DELETE") return;
+  $("deleteGo").disabled = true; note($("deleteMsg"), "Deleting your account…");
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/account/delete`, { method: "POST",
+      headers: { authorization: `Bearer ${session?.access_token}`, apikey: CFG.SUPABASE_ANON_KEY, "content-type": "application/json" },
+      body: JSON.stringify({ confirm: "DELETE" }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.deleted) throw new Error(j.error || "Something went wrong. Please try again.");
+    try { Object.keys(localStorage).filter(k => k.startsWith("sorted-")).forEach(k => localStorage.removeItem(k)); } catch {}
+    await sb.auth.signOut().catch(() => {});
+    location.href = "index.html?deleted=1";
+  } catch (err) { note($("deleteMsg"), err.message, true); $("deleteGo").disabled = false; }
+};
+
 if (!sb) notReady($("main"));
 else load();
 }
