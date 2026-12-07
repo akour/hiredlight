@@ -76,6 +76,7 @@ create table if not exists public.matches ( -- see migrations/002 for "outside"
   emailed_at timestamptz,
   primary key (user_id, job_url)
 );
+create index if not exists matches_user_score on public.matches (user_id, score desc);
 
 create table if not exists public.tracking (
   user_id uuid references auth.users(id) on delete cascade,
@@ -218,9 +219,9 @@ alter table public.settings enable row level security;
 alter table public.settings_log enable row level security;
 
 drop policy if exists own_profile_read on public.profiles;
-create policy own_profile_read on public.profiles for select using (auth.uid() = user_id);
+create policy own_profile_read on public.profiles for select using ((select auth.uid()) = user_id);
 drop policy if exists own_profile_update on public.profiles;
-create policy own_profile_update on public.profiles for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy own_profile_update on public.profiles for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists own_subscription_read on public.subscriptions;
 create policy own_subscription_read on public.subscriptions for select using (auth.uid() = user_id or public.is_admin());
@@ -232,10 +233,10 @@ drop policy if exists jobs_read on public.jobs;
 create policy jobs_read on public.jobs for select to authenticated using (true);
 
 drop policy if exists own_matches_read on public.matches;
-create policy own_matches_read on public.matches for select using (auth.uid() = user_id);
+create policy own_matches_read on public.matches for select using ((select auth.uid()) = user_id);
 
 drop policy if exists own_tracking_all on public.tracking;
-create policy own_tracking_all on public.tracking for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy own_tracking_all on public.tracking for all using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 -- Settings: anyone can read (the pricing page needs them); only two-factor admins can change them.
 drop policy if exists settings_read on public.settings;

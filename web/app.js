@@ -70,16 +70,44 @@ $("forgotForm").onsubmit = async e => {
 // Carry the typed email between screens so nobody types it twice.
 ["si_email", "fp_email"].forEach(id => $(id).addEventListener("input", e => ["si_email", "fp_email"].forEach(o => { if (o !== id) $(o).value = e.target.value; })));
 
+// ---------- Fast first paint ----------
+// The last list this browser saw shows instantly; fresh data replaces it a moment later.
+// Before anything is saved, placeholder rows hold the shape of the list instead of a blank page.
+const cacheKey = () => "sorted-cache:" + user.id;
+function readCache() { try { return JSON.parse(localStorage.getItem(cacheKey()) || "null"); } catch { return null; } }
+function writeCache() { try { localStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), settings, profile, tracking, matches: lastMatches })); } catch {} }
+function clearCaches() { try { Object.keys(localStorage).filter(k => k.startsWith("sorted-cache:")).forEach(k => localStorage.removeItem(k)); } catch {} }
+let lastMatches = null;
+const fetchMatches = () => sb.from("matches").select("job_url,score,why,outside,created_at,jobs(title,company,location,mode,open,first_seen)")
+  .eq("user_id", user.id).order("score", { ascending: false }).limit(1000).then(r => r.error ? null : r.data || [], () => null);
+function setMatchRows() { rows = (lastMatches || []).filter(r => r.jobs?.open && tracking[r.job_url] !== "not_relevant").map(enrich); }
+function placeholders() {
+  $("n").textContent = "…"; $("nsub").textContent = tab === "new" ? "loading your matches" : "loading your tracked jobs";
+  $("list").innerHTML = `<div class="jobs skel" role="status" aria-label="Loading your matches">${Array.from({ length: 6 }, () =>
+    `<div class="job"><div class="sc none"></div><div class="jmain"><i></i><i></i></div></div>`).join("")}</div>`;
+}
+
 async function loadAll() {
-  settings = await loadSettings();
-  profile = (await sb.from("profiles").select("*").eq("user_id", user.id).single()).data || {};
-  const sub = (await sb.from("subscriptions").select("*").eq("user_id", user.id).maybeSingle()).data;
-  tracking = Object.fromEntries(((await sb.from("tracking").select("job_url,status")).data || []).map(t => [t.job_url, t.status]));
+  // Everything below is asked for at once, not one after another.
+  const cached = !freshPicks && readCache();
+  const matchesQ = !freshPicks && tab === "new" ? fetchMatches() : null;
+  if (cached?.profile?.titles?.length) {
+    settings = cached.settings || {}; profile = cached.profile; tracking = cached.tracking || {};
+    fillPicks();
+    if (tab === "new" && cached.matches) { lastMatches = cached.matches; setMatchRows(); drawList(); } else placeholders();
+  } else placeholders();
+  const [s, prof, subQ, tr] = await Promise.all([
+    loadSettings(),
+    sb.from("profiles").select("*").eq("user_id", user.id).single(),
+    sb.from("subscriptions").select("*").eq("user_id", user.id).maybeSingle(),
+    sb.from("tracking").select("job_url,status").eq("user_id", user.id)]);
+  settings = s; profile = prof.data || {}; const sub = subQ.data;
+  tracking = Object.fromEntries((tr.data || []).map(t => [t.job_url, t.status]));
   await applyCarriedPicks();
   if (!(profile.titles || []).length && $("reset").hidden) { location.replace("start.html"); return; } // no picks yet: set them up first
   fillPicks(); renderAccess(sub);
   if (freshPicks) { freshPicks = false; await findNow(true); return; }
-  await renderList();
+  await renderList(matchesQ, !!cached);
   // An account with picks but no matches yet (say, set up before this existed): look once now.
   if (tab === "new" && !$("list").querySelector(".job") && !once("hl_looked")) await findNow(false);
 }
@@ -210,18 +238,23 @@ function passes(r, skip) {
   return true;
 }
 
-async function renderList() {
+// prefetched: a matches request already on its way. keep: a refresh of a list already on screen, so keep how far it was expanded.
+async function renderList(prefetched, keep) {
   document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("primary", b.dataset.tab === tab));
   if (tab === "new") {
-    const { data } = await sb.from("matches").select("job_url,score,why,outside,created_at,jobs(title,company,location,mode,open,first_seen)").order("score", { ascending: false }).limit(1000);
-    rows = (data || []).filter(r => r.jobs?.open && tracking[r.job_url] !== "not_relevant");
+    if (!prefetched && !keep && lastMatches) { setMatchRows(); drawList(); keep = true; } // back to this tab: show what we have, then refresh
+    const data = await (prefetched || fetchMatches());
+    if (tab !== "new") return; // switched tabs while this was loading
+    if (data) { lastMatches = data; writeCache(); }
+    setMatchRows();
   } else {
+    if (!keep) placeholders();
     const urls = Object.keys(tracking).filter(u => tracking[u] && tracking[u] !== "not_relevant");
     const { data } = urls.length ? await sb.from("jobs").select("url,title,company,location,mode,open,first_seen").in("url", urls) : { data: [] };
-    rows = (data || []).map(j => ({ job_url: j.url, jobs: j, why: j.open ? "" : "This posting has closed." }));
+    if (tab === "new") return;
+    rows = (data || []).map(j => enrich({ job_url: j.url, jobs: j, why: j.open ? "" : "This posting has closed." }));
   }
-  rows = rows.map(enrich);
-  drawList();
+  drawList(keep);
 }
 
 // Each dropdown lists what's in the matches, with how many each would show given the other filters.
@@ -322,8 +355,8 @@ $("list").onchange = async e => {
   const url = s.dataset.url, status = s.value;
   if (status) await sb.from("tracking").upsert({ user_id: user.id, job_url: url, status, updated_at: new Date().toISOString() });
   else await sb.from("tracking").delete().eq("user_id", user.id).eq("job_url", url);
-  tracking[url] = status;
-  if (status === "not_relevant") return renderList();
+  tracking[url] = status; writeCache();
+  if (status === "not_relevant") { if (tab === "new") { setMatchRows(); drawList(true); } else renderList(null, true); return; }
   const r = rows.find(x => x.job_url === url); if (r) r.f.status = STATUS_LABEL[status || ""];
   s.classList.toggle("set", !!status);
   drawFilters();
@@ -352,7 +385,7 @@ else {
       appNav("matches");
       if (MODES.includes(location.hash.replace("#", ""))) history.replaceState(null, "", location.pathname);
       loadAll();
-    } else if (!session) { user = null; showAuth(); }
+    } else if (!session) { user = null; clearCaches(); showAuth(); }
   });
 }
 }

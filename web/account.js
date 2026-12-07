@@ -130,7 +130,7 @@ $("pwForm").onsubmit = async e => {
   if (!error) $("newpw").value = "";
 };
 
-$("signout").onclick = async () => { await sb.auth.signOut(); location.href = "app.html#signin"; };
+$("signout").onclick = async () => { try { Object.keys(localStorage).filter(k => k.startsWith("sorted-cache:")).forEach(k => localStorage.removeItem(k)); } catch {} await sb.auth.signOut(); location.href = "app.html#signin"; };
 
 if (!sb) notReady($("main"));
 else load();
