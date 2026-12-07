@@ -87,6 +87,7 @@ const trialMail = emails.find(e => e.to[0] === "trial@x.com");
 assert.equal((trialMail.html.match(/\d+%<\/span>/g) || []).length, 10, "email shows the top 10");
 assert.ok(/See all 14 matches/.test(trialMail.html), "email links to the rest");
 assert.ok(trialMail.text && trialMail.text.includes("See all 14 matches"), "email has a plain-text part");
+assert.ok(trialMail.html.includes("21156 Sareeh, Irbid, Jordan") && trialMail.text.includes("21156 Sareeh, Irbid, Jordan"), "email has the postal address");
 assert.ok(trialMail.headers["List-Unsubscribe"].includes("/functions/v1/unsubscribe?u="), "one-click unsubscribe header");
 assert.ok(T.matches.every(m => m.emailed_at), "matches marked emailed");
 assert.equal(T.companies[0].last_ok, true);

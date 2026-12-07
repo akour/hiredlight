@@ -5,6 +5,9 @@ const clip = (s, n) => { s = String(s ?? "").replace(/\s+/g, " ").trim(); return
 const cap1 = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
+// Anti-spam law (CAN-SPAM) needs a postal address in every email.
+export const POSTAL_ADDRESS = "Sorted, 21156 Sareeh, Irbid, Jordan";
+
 export function buildEmail({ profile, pending, cap = 10, siteUrl, unsubUrl, first = false }) {
   const site = String(siteUrl || "").replace(/\/$/, "");
   const n = pending.length, top = pending.slice(0, cap), more = n - top.length;
@@ -57,14 +60,15 @@ export function buildEmail({ profile, pending, cap = 10, siteUrl, unsubUrl, firs
   </td></tr>
   <tr><td style="padding:18px 8px 0;font:400 12px/1.6 ${FONT};color:#71717a;text-align:center">
     You're getting this because you set up job alerts on Sorted.<br>
-    <a href="${esc(site)}/app.html" style="color:#3f3f46">Edit your picks</a> &nbsp;·&nbsp; <a href="${esc(site)}/account.html#alerts" style="color:#3f3f46">Change email time</a> &nbsp;·&nbsp; <a href="${esc(unsubUrl)}" style="color:#3f3f46">Unsubscribe</a>
+    <a href="${esc(site)}/app.html" style="color:#3f3f46">Edit your picks</a> &nbsp;·&nbsp; <a href="${esc(site)}/account.html#alerts" style="color:#3f3f46">Change email time</a> &nbsp;·&nbsp; <a href="${esc(unsubUrl)}" style="color:#3f3f46">Unsubscribe</a><br>
+    ${esc(POSTAL_ADDRESS)}
   </td></tr>
 </table></td></tr></table></body></html>`;
 
   const text = [`${hello}${name ? `, ${name}` : ""}`, "", lead, picks ? `Your picks: ${picks} · ${where}` : "", "",
     ...top.flatMap(m => [`${clip(m.jobs?.title, 90)} (${m.score}%)`, `${m.jobs?.company}${m.jobs?.location ? ` · ${m.jobs.location}` : ""}`, m.job_url, ""]),
     more > 0 ? `See all ${n} matches: ${site}/app.html` : `Open Sorted: ${site}/app.html`, "",
-    `Change email time: ${site}/account.html#alerts`, `Unsubscribe: ${unsubUrl}`].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
+    `Change email time: ${site}/account.html#alerts`, `Unsubscribe: ${unsubUrl}`, "", POSTAL_ADDRESS].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 
   return { subject, html, text };
 }
