@@ -145,6 +145,7 @@ jobs:
         run: |
           supabase functions deploy billing --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
           supabase functions deploy unsubscribe --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
+          supabase functions deploy account --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
           # "Match now" uses the engine's own matching rules, copied in so both stay identical.
           cp engine/matching.mjs supabase/functions/match/matching.mjs
           supabase functions deploy match --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
