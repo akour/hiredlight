@@ -54,6 +54,17 @@ with sync_playwright() as pw:
         check(f"phone, {scheme}: no sideways scroll on board", not ph.evaluate("document.documentElement.scrollWidth > innerWidth"))
     old = open_app(b, no_migration=True)
     check("works before the database change", len(texts(old, "select.track.set")) == 5, len(texts(old, "select.track.set")))
+    def account(with_resume):
+        ctx = b.new_context(viewport={"width": 1280, "height": 900}); pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.route("**/supabase.js", lambda r: r.fulfill(body=FAKE, content_type="application/javascript"))
+        pg.route(lambda url: not url.startswith(BASE) and "supabase.js" not in url, lambda r: r.abort())
+        pg.goto(BASE + "/account.html" + ("?resume=1" if with_resume else "")); pg.wait_for_timeout(800)
+        return pg
+    a = account(False)
+    check("account: no resume upload offered", a.is_hidden("#resumeSec") and a.locator("input[type=file]").count() == 0)
+    a = account(True)
+    check("account: existing resume can still be opened and removed", a.is_visible("#resumeSec") and a.is_visible("#resumeRemove") and "cv.pdf" in a.inner_text("#resumeName"))
     b.close()
 
 check("no page errors", not errors, errors)

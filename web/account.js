@@ -1,4 +1,4 @@
-// Account: profile, plan and billing, match emails, resume, password, sign out.
+// Account: profile, plan and billing, match emails, resume (open/remove only), password, sign out.
 {
 let user = null, profile = {}, settings = {}, sub = null;
 const note = (el, text, bad) => { el.textContent = text || ""; el.classList.toggle("err", !!bad); };
@@ -64,9 +64,11 @@ function draw() {
   const webOnly = $("alert_channel").value === "web";
   $("email_hour").disabled = webOnly; $("emails_paused").disabled = webOnly;
 
+  // Resume uploads are paused (no feature uses them yet). The section only shows for someone who already uploaded one,
+  // so they can open or remove it.
   const has = !!profile.resume_path;
-  $("resumeName").textContent = has ? profile.resume_name || "Resume uploaded" : "No resume uploaded.";
-  $("resumeBtn").textContent = has ? "Replace" : "Upload a resume";
+  $("resumeSec").hidden = !has; $("resumeNav").hidden = !has;
+  $("resumeName").textContent = has ? profile.resume_name || "Resume uploaded" : "";
   $("resumeOpen").hidden = !has; $("resumeRemove").hidden = !has;
 }
 
@@ -90,19 +92,6 @@ $("alertsForm").onsubmit = async e => {
   if (!error) Object.assign(profile, patch);
 };
 
-$("resume").onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  if (f.size > 5 * 1024 * 1024) return note($("resumeMsg"), "That file is over 5 MB.", true);
-  if (!/\.(pdf|docx|txt)$/i.test(f.name)) return note($("resumeMsg"), "Use a PDF, DOCX or TXT file.", true);
-  note($("resumeMsg"), "Uploading…");
-  const path = `${user.id}/resume.${f.name.split(".").pop().toLowerCase()}`;
-  if (profile.resume_path && profile.resume_path !== path) await sb.storage.from("resumes").remove([profile.resume_path]);
-  const { error } = await sb.storage.from("resumes").upload(path, f, { upsert: true, contentType: f.type || "text/plain" });
-  if (error) return note($("resumeMsg"), error.message, true);
-  await sb.from("profiles").update({ resume_path: path, resume_name: f.name }).eq("user_id", user.id);
-  Object.assign(profile, { resume_path: path, resume_name: f.name }); draw();
-  note($("resumeMsg"), "Saved privately. Only you can open it.");
-};
 $("resumeOpen").onclick = async () => {
   const { data, error } = await sb.storage.from("resumes").createSignedUrl(profile.resume_path, 60);
   if (error) return note($("resumeMsg"), error.message, true);
