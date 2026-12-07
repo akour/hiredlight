@@ -1,0 +1,60 @@
+"""Browser test of the signed-in matches page against a stand-in database (tests/web/fake-supabase.js).
+No real accounts or network. Run: pip install playwright && playwright install chromium && python3 tests/web/app_test.py"""
+import functools, http.server, pathlib, sys, threading
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+FAKE = (ROOT / "tests/web/fake-supabase.js").read_text()
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+H = functools.partial(Quiet, directory=str(ROOT / "web"))
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+BASE = f"http://127.0.0.1:{srv.server_port}"
+errors, failures = [], []
+
+def check(name, ok, got=""):
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else f"  (got: {got})"))
+    if not ok: failures.append(name)
+
+def open_app(browser, scheme="light", size=(1280, 900), no_migration=False):
+    ctx = browser.new_context(viewport={"width": size[0], "height": size[1]}, color_scheme=scheme)
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.route("**/supabase.js", lambda r: r.fulfill(body=FAKE, content_type="application/javascript"))
+    pg.route("**/functions/v1/**", lambda r: r.fulfill(body='{"total":0,"matched":0}', content_type="application/json"))
+    pg.route(lambda url: not url.startswith(BASE) and "supabase.js" not in url, lambda r: r.abort())
+    if no_migration: pg.add_init_script("window.__noMigration = true")
+    pg.goto(BASE + "/app.html"); pg.wait_for_selector(".jobs .job"); pg.wait_for_timeout(400)
+    return pg
+
+texts = lambda pg, sel: pg.eval_on_selector_all(sel, "els => els.map(e => e.innerText.replace(/\\s+/g, ' ').trim())")
+
+with sync_playwright() as pw:
+    b = pw.chromium.launch()
+    pg = open_app(b)
+    check("time groups", texts(pg, ".grp") == ["Last 24 hours 2 jobs", "Earlier this week 3 jobs", "Earlier this month 3 jobs", "Older 1 job"], texts(pg, ".grp"))
+    check("weekly line", "applied to 1 job this week" in pg.inner_text("#week"), pg.inner_text("#week"))
+    check("Dot nudge for a job applied 9 days ago", "Lead Product Manager at Umbrella 9 days ago" in pg.inner_text("#nudge"))
+    pg.click('[data-note="https://jobs.example/1"]'); pg.fill("#note_ta", "Ask about visa"); pg.click(".noteedit .primary"); pg.wait_for_timeout(200)
+    check("note saved and shown", "Ask about visa" in texts(pg, ".jnote"), texts(pg, ".jnote"))
+    pg.select_option('select[data-url="https://jobs.example/1"]', "applied"); pg.wait_for_timeout(200)
+    check("marking applied updates the weekly line", "applied to 2 jobs this week" in pg.inner_text("#week"), pg.inner_text("#week"))
+    check("applied date saved", pg.evaluate("__DB.tracking.find(t => t.job_url.endsWith('/1')).applied_at") is not None)
+    pg.click('[data-nudge="interviewing"]'); pg.wait_for_timeout(200)
+    check("nudge clears after 'I got an interview'", pg.is_hidden("#nudge"))
+    pg.click('[data-tab="tracked"]'); pg.wait_for_selector(".board"); pg.wait_for_timeout(200)
+    check("board columns", texts(pg, ".col h2") == ["Saved 1", "Applied 2", "Interviewing 2", "Offer 0"], texts(pg, ".col h2"))
+    pg.select_option('.card select[data-url="https://jobs.example/6"]', "offer"); pg.wait_for_timeout(200)
+    check("moving a card", texts(pg, ".col h2")[-1] == "Offer 1", texts(pg, ".col h2"))
+    for scheme in ("light", "dark"):
+        ph = open_app(b, scheme, (390, 844))
+        check(f"phone, {scheme}: no sideways scroll on matches", not ph.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        ph.click('[data-tab="tracked"]'); ph.wait_for_selector(".board")
+        check(f"phone, {scheme}: no sideways scroll on board", not ph.evaluate("document.documentElement.scrollWidth > innerWidth"))
+    old = open_app(b, no_migration=True)
+    check("works before the database change", len(texts(old, "select.track.set")) == 5, len(texts(old, "select.track.set")))
+    b.close()
+
+check("no page errors", not errors, errors)
+sys.exit(1 if failures else 0)
