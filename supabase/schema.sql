@@ -83,8 +83,10 @@ create table if not exists public.tracking (
   job_url text references public.jobs(url) on delete cascade,
   status text not null check (status in ('saved','applied','interviewing','offer','hired','rejected','not_relevant')),
   updated_at timestamptz not null default now(),
+  applied_at timestamptz, -- migrations/006
   primary key (user_id, job_url)
 );
+-- public.notes (private note per job): see migrations/006
 
 create table if not exists public.runs (
   id bigint generated always as identity primary key,
