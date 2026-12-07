@@ -12,6 +12,8 @@ Notes for Claude working in this repo. Ahmed Akour owns the product and makes th
   When unsure, leave it in the PR and say what's uncertain.
 - **Once Ahmed agrees to build something, build it, test it and merge it.** No "try the preview first" step
   (Ahmed, 7 Dec). Still stop and say so if testing leaves something uncertain.
+- **One PR per feature or big change**, with a short note on what changed and why, so each has a record and can be
+  undone on its own. Tiny fixes (a typo, a colour) can go straight to `main` or be bundled into one PR.
 - The site deploys from `main` (Cloudflare Pages). A PR branch gets a preview at `<branch>.hiredlight.pages.dev`.
 - Pushes to `supabase/**` run the "Sorted setup" workflow, which applies new files in `supabase/migrations`.
 
