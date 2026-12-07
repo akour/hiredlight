@@ -145,10 +145,13 @@ async function applyCarriedPicks() {
 function sentence() {
   const t = profile.titles || [];
   if (!t.length) return "Add the jobs you want and we'll start checking tomorrow morning.";
-  const b = v => `<b>${esc(v)}</b>`;
-  const where = profile.remote_only ? "in " + b("remote") + (profile.locations?.length ? " or " + profile.locations.map(b).join(", ") : "")
-    : profile.locations?.length ? "in " + profile.locations.map(b).join(", ") : b("anywhere");
-  const level = profile.seniority ? ` at ${b(profile.seniority)} level` : "";
+  // Each pick is a button that opens the editor at its own field, so it's clear they can be changed.
+  const PEN = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/></svg>`;
+  const chip = field => v => `<button type="button" class="pick" data-field="${field}" title="Change this">${esc(v)}${PEN}</button>`;
+  const b = chip("titles"), pl = chip("locations");
+  const where = profile.remote_only ? "in " + pl("remote") + (profile.locations?.length ? " or " + profile.locations.map(pl).join(", ") : "")
+    : profile.locations?.length ? "in " + profile.locations.map(pl).join(", ") : pl("anywhere");
+  const level = ` at ${chip("seniority")(profile.seniority || "any")} level`;
   const by = { both: "by email and here", email: "by email", web: "here on the site" }[profile.alert_channel || "both"];
   return `New ${t.map(b).join(", ")} jobs ${where}${level}, ${profile.emails_paused && by !== "here on the site" ? "here on the site (emails paused)" : by}.`;
 }
@@ -173,10 +176,15 @@ function renderAccess(sub) {
 }
 
 function togglePicks(open) {
-  $("picks").hidden = !open; $("editPicks").setAttribute("aria-expanded", String(open)); $("editPicks").textContent = open ? "Close" : "Edit picks";
+  $("picks").hidden = !open; $("editPicks").setAttribute("aria-expanded", String(open)); $("editPicks").querySelector("span").textContent = open ? "Close" : "Edit picks";
   if (open) { fillPicks(); $("picks").scrollIntoView({ block: "nearest", behavior: "smooth" }); $("titles").focus({ preventScroll: true }); }
 }
 $("editPicks").onclick = () => togglePicks($("picks").hidden);
+$("sentence").addEventListener("click", e => {
+  const p = e.target.closest(".pick"); if (!p) return;
+  togglePicks(true);
+  const f = $(p.dataset.field); f.focus({ preventScroll: true }); if (f.select) f.select();
+});
 $("picksCancel").onclick = () => togglePicks(false);
 addEventListener("scroll", () => { $("totop").hidden = scrollY < 900; }, { passive: true });
 $("totop").onclick = () => { scrollTo({ top: $("toolbar").offsetTop - 8, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
