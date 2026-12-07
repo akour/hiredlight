@@ -1,6 +1,9 @@
 {
 const STATUSES = [["", "Track…"], ["saved", "Saved"], ["applied", "Applied"], ["interviewing", "Interviewing"], ["offer", "Offer"], ["hired", "Hired"], ["rejected", "Rejected"], ["not_relevant", "Not relevant"]];
 let user = null, settings = {}, profile = {}, tracking = {}, tab = "new";
+// tracked: when each tracked job was last moved and marked applied. notes: the person's private note per job.
+let tracked = {}, notes = {}, trackedJobs = {};
+const APPLIED_UP = ["applied", "interviewing", "offer", "hired"];
 // Picks were just set (Get started, first sign-in, or an edit): find matches right away.
 let freshPicks = (() => { try { const v = sessionStorage.getItem("hl_fresh"); sessionStorage.removeItem("hl_fresh"); return v === "1"; } catch { return false; } })();
 // An invite link signs the person in without a password: ask them to choose one first.
@@ -75,7 +78,7 @@ $("forgotForm").onsubmit = async e => {
 // Before anything is saved, placeholder rows hold the shape of the list instead of a blank page.
 const cacheKey = () => "sorted-cache:" + user.id;
 function readCache() { try { return JSON.parse(localStorage.getItem(cacheKey()) || "null"); } catch { return null; } }
-function writeCache() { try { localStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), settings, profile, tracking, matches: lastMatches })); } catch {} }
+function writeCache() { try { localStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), settings, profile, tracking, tracked, notes, matches: lastMatches })); } catch {} }
 function clearCaches() { try { Object.keys(localStorage).filter(k => k.startsWith("sorted-cache:")).forEach(k => localStorage.removeItem(k)); } catch {} }
 let lastMatches = null;
 const fetchMatches = () => sb.from("matches").select("job_url,score,why,outside,created_at,jobs(title,company,location,mode,open,first_seen)")
@@ -92,17 +95,23 @@ async function loadAll() {
   const cached = !freshPicks && readCache();
   const matchesQ = !freshPicks && tab === "new" ? fetchMatches() : null;
   if (cached?.profile?.titles?.length) {
-    settings = cached.settings || {}; profile = cached.profile; tracking = cached.tracking || {};
+    settings = cached.settings || {}; profile = cached.profile; tracking = cached.tracking || {}; tracked = cached.tracked || {}; notes = cached.notes || {};
     fillPicks();
     if (tab === "new" && cached.matches) { lastMatches = cached.matches; setMatchRows(); drawList(); } else placeholders();
   } else placeholders();
-  const [s, prof, subQ, tr] = await Promise.all([
+  const [s, prof, subQ, tr0, nq] = await Promise.all([
     loadSettings(),
     sb.from("profiles").select("*").eq("user_id", user.id).single(),
     sb.from("subscriptions").select("*").eq("user_id", user.id).maybeSingle(),
-    sb.from("tracking").select("job_url,status").eq("user_id", user.id)]);
+    sb.from("tracking").select("job_url,status,updated_at,applied_at").eq("user_id", user.id),
+    sb.from("notes").select("job_url,body").eq("user_id", user.id)]);
   settings = s; profile = prof.data || {}; const sub = subQ.data;
+  // Before the database change is in, the applied date isn't there yet: read the rest without it.
+  const tr = tr0.error ? await sb.from("tracking").select("job_url,status,updated_at").eq("user_id", user.id) : tr0;
   tracking = Object.fromEntries((tr.data || []).map(t => [t.job_url, t.status]));
+  tracked = Object.fromEntries((tr.data || []).map(t => [t.job_url, { updated_at: t.updated_at, applied_at: t.applied_at || (APPLIED_UP.includes(t.status) ? t.updated_at : null) }]));
+  notes = nq.error ? {} : Object.fromEntries((nq.data || []).filter(n => n.body).map(n => [n.job_url, n.body]));
+  drawWeek(); loadTrackedJobs().then(drawNudge);
   await applyCarriedPicks();
   if (!(profile.titles || []).length && $("reset").hidden) { location.replace("start.html"); return; } // no picks yet: set them up first
   fillPicks(); renderAccess(sub);
@@ -257,10 +266,9 @@ async function renderList(prefetched, keep) {
     setMatchRows();
   } else {
     if (!keep) placeholders();
-    const urls = Object.keys(tracking).filter(u => tracking[u] && tracking[u] !== "not_relevant");
-    const { data } = urls.length ? await sb.from("jobs").select("url,title,company,location,mode,open,first_seen").in("url", urls) : { data: [] };
+    const data = await loadTrackedJobs();
     if (tab === "new") return;
-    rows = (data || []).map(j => enrich({ job_url: j.url, jobs: j, why: j.open ? "" : "This posting has closed." }));
+    rows = data.map(j => enrich({ job_url: j.url, jobs: j, why: j.open ? "" : "This posting has closed." }));
   }
   drawList(keep);
 }
@@ -298,15 +306,17 @@ const PAGE = 30;
 let limit = PAGE;
 function jobRow(r) {
   const j = r.jobs || {}, age = r.f.age;
-  const found = age < 1 ? `<span class="tag">New today</span>` : age < 999 ? `<span>found ${Math.floor(age)}d ago</span>` : "";
+  const found = grouped ? (r.outside && filters.sort === "score" ? `<span class="tag soft">Outside your places</span>` : "")
+    : age < 1 ? `<span class="tag">New today</span>` : age < 999 ? `<span>found ${Math.floor(age)}d ago</span>` : "";
   const mode = j.mode && j.mode !== "unknown" && !String(j.location || "").toLowerCase().includes(j.mode) ? ` (${esc(j.mode)})` : "";
   const band = r.score >= 85 ? "hi" : r.score >= 70 ? "mid" : "lo";
   return `<article class="job">
     ${r.score != null ? `<div class="sc ${band}" style="--p:${Math.min(100, r.score)}" title="${r.score}% match"><span>${r.score}</span></div>` : `<div class="sc none" aria-hidden="true"></div>`}
     <div class="jmain"><h3><a href="${esc(r.job_url)}" target="_blank" rel="noopener">${esc(j.title)}</a></h3>
       <div class="where"><strong>${esc(j.company)}</strong>${j.location ? `<span>${esc(j.location)}${mode}</span>` : ""}${found}</div>
-      ${r.why ? `<div class="why" title="${esc(r.why)}">${esc(r.why.charAt(0).toUpperCase() + r.why.slice(1))}</div>` : ""}</div>
-    <select class="track${tracking[r.job_url] ? " set" : ""}" data-url="${esc(r.job_url)}" aria-label="Track ${esc(j.title)}">${STATUSES.map(([v, l]) => `<option value="${v}" ${tracking[r.job_url] === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+      ${r.why ? `<div class="why" title="${esc(r.why)}">${esc(r.why.charAt(0).toUpperCase() + r.why.slice(1))}</div>` : ""}
+      ${noteLine(r.job_url)}</div>
+    <div class="jact">${trackSelect(r.job_url, j.title)}${noteBtn(r.job_url, j.title)}</div>
   </article>`;
 }
 function drawList(keepLimit) {
@@ -315,13 +325,19 @@ function drawList(keepLimit) {
   let shown = rows.filter(r => passes(r));
   const by = { score: (a, b) => (a.outside ? 1 : 0) - (b.outside ? 1 : 0) || (b.score ?? 0) - (a.score ?? 0), new: (a, b) => a.f.age - b.f.age, company: (a, b) => a.f.company.localeCompare(b.f.company) || (b.score ?? 0) - (a.score ?? 0) }[filters.sort] || (() => 0);
   shown = shown.sort(by);
+  // Matches are grouped by when they were found, newest group first, unless sorted by company.
+  grouped = tab === "new" && filters.sort !== "company";
+  if (grouped) shown = shown.map((r, i) => [r, i]).sort((a, b) => ageGroup(a[0]) - ageGroup(b[0]) || a[1] - b[1]).map(x => x[0]);
   const filtered = shown.length !== rows.length, noun = tab === "new" ? "matches" : "tracked jobs";
   $("n").textContent = shown.length;
   $("nsub").textContent = filtered ? `of ${rows.length} ${noun}` : tab === "new" ? (shown.length === 1 ? "match" : "matches") : "tracked jobs";
   const page = shown.slice(0, limit), left = shown.length - page.length;
-  // Best-match order lists jobs in the chosen places first, then the rest under a divider.
-  const split = filters.sort === "score" && page.some(r => r.outside) && page.some(r => !r.outside);
-  const rowsHtml = page.map((r, k) => (split && r.outside && !page[k - 1]?.outside ? `<div class="divider" role="separator">Outside your places</div>` : "") + jobRow(r)).join("");
+  // Best-match order lists jobs in the chosen places first, then the rest under a divider (inside each time group, a tag instead).
+  const split = !grouped && filters.sort === "score" && page.some(r => r.outside) && page.some(r => !r.outside);
+  const sizes = grouped ? shown.reduce((m, r) => (m[ageGroup(r)] = (m[ageGroup(r)] || 0) + 1, m), {}) : {};
+  const rowsHtml = page.map((r, k) => (grouped && (k === 0 || ageGroup(page[k - 1]) !== ageGroup(r)) ? groupHead(ageGroup(r), sizes[ageGroup(r)]) : "")
+    + (split && r.outside && !page[k - 1]?.outside ? `<div class="divider" role="separator">Outside your places</div>` : "") + jobRow(r)).join("");
+  if (tab === "tracked" && shown.length) { $("list").innerHTML = board(shown); $("more").innerHTML = ""; return; }
   $("list").innerHTML = shown.length ? `<div class="jobs">${rowsHtml}</div>`
     : filtered ? `<div class="jobs empty"><b>No matches with these filters</b>Remove a filter or <button type="button" class="link" data-clear>clear all filters</button> to see every match.</div>`
     : `<div class="jobs empty">${tab === "new"
@@ -331,6 +347,116 @@ function drawList(keepLimit) {
     <button type="button" id="moreBtn">Show ${Math.min(PAGE, left)} more</button>${left > PAGE ? `<button type="button" class="link" id="allBtn">Show all ${shown.length}</button>` : ""}</div>` : "";
   $("moreBtn")?.addEventListener("click", () => { limit += PAGE; drawList(true); });
   $("allBtn")?.addEventListener("click", () => { limit = Infinity; drawList(true); });
+}
+
+// ---------- Time groups ----------
+let grouped = false;
+const GROUPS = ["Last 24 hours", "Earlier this week", "Earlier this month", "Older"];
+const ageGroup = r => { const a = r.f.age; return a < 1 ? 0 : a < 7 ? 1 : a < 31 ? 2 : 3; };
+const groupHead = (g, n) => `<div class="grp g${g}" role="separator"><b>${GROUPS[g]}</b><span>${n} ${n === 1 ? "job" : "jobs"}</span></div>`;
+
+// ---------- Tracking menu and notes ----------
+const PENCIL = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/></svg>`;
+function trackSelect(url, title) {
+  return `<select class="track${tracking[url] ? " set" : ""}" data-url="${esc(url)}" aria-label="Track ${esc(title)}">${STATUSES.map(([v, l]) => `<option value="${v}" ${tracking[url] === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+}
+const noteBtn = (url, title) => `<button type="button" class="notebtn${notes[url] ? " has" : ""}" data-note="${esc(url)}" aria-label="${notes[url] ? "Edit note" : "Add a note"} for ${esc(title)}">${PENCIL}<span>${notes[url] ? "Note" : "Add note"}</span></button>`;
+const noteLine = url => notes[url] ? `<p class="jnote" title="${esc(notes[url])}">${esc(notes[url])}</p>` : "";
+
+function openNote(url, btn) {
+  const host = btn.closest(".job, .card"); if (!host) return;
+  const open = host.nextElementSibling?.classList.contains("noteedit") ? host.nextElementSibling : null;
+  if (open) { open.remove(); return; }
+  document.querySelectorAll(".noteedit").forEach(x => x.remove());
+  host.insertAdjacentHTML("afterend", `<form class="noteedit" data-url="${esc(url)}">
+    <label class="sr" for="note_ta">Your note</label>
+    <textarea id="note_ta" rows="3" maxlength="4000" placeholder="Who you spoke to, salary, next step… Only you can see this.">${esc(notes[url] || "")}</textarea>
+    <div class="row"><button class="primary">Save note</button><button type="button" data-cancel>Cancel</button>${notes[url] ? `<button type="button" class="link" data-del>Delete note</button>` : ""}<span class="msg" aria-live="polite"></span></div></form>`);
+  const f = host.nextElementSibling, ta = f.querySelector("textarea");
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  const save = async body => {
+    body = body.trim(); const m = f.querySelector(".msg"); say(m, "Saving…");
+    const { error } = body ? await sb.from("notes").upsert({ user_id: user.id, job_url: url, body, updated_at: new Date().toISOString() })
+      : await sb.from("notes").delete().eq("user_id", user.id).eq("job_url", url);
+    if (error) return say(m, "Couldn't save the note. Check your connection and try again.", true);
+    if (body) notes[url] = body; else delete notes[url];
+    writeCache(); drawList(true);
+    document.querySelector(`[data-note="${CSS.escape(url)}"]`)?.focus();
+  };
+  f.onsubmit = e => { e.preventDefault(); save(ta.value); };
+  ta.onkeydown = e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(ta.value); } if (e.key === "Escape") { f.remove(); btn.focus(); } };
+  f.querySelector("[data-cancel]").onclick = () => { f.remove(); btn.focus(); };
+  f.querySelector("[data-del]")?.addEventListener("click", () => save(""));
+}
+
+// ---------- Board: where each tracked job stands ----------
+const COLS = [["saved", "Saved"], ["applied", "Applied"], ["interviewing", "Interviewing"], ["offer", "Offer"]];
+const daysAgo = iso => { const d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
+function card(r) {
+  const j = r.jobs || {}, t = tracked[r.job_url] || {}, st = tracking[r.job_url];
+  const when = st === "saved" ? (t.updated_at ? `Saved ${daysAgo(t.updated_at)}` : "") : t.applied_at ? `Applied ${daysAgo(t.applied_at)}` : "";
+  return `<article class="card">
+    <h3><a href="${esc(r.job_url)}" target="_blank" rel="noopener">${esc(j.title)}</a></h3>
+    <div class="where"><strong>${esc(j.company)}</strong>${j.location ? `<span>${esc(j.location)}</span>` : ""}</div>
+    ${when || !j.open ? `<div class="when">${esc(when)}${!j.open ? `${when ? " · " : ""}Posting closed` : ""}</div>` : ""}
+    ${noteLine(r.job_url)}
+    <div class="jact">${trackSelect(r.job_url, j.title)}${noteBtn(r.job_url, j.title)}</div>
+  </article>`;
+}
+function board(shown) {
+  const by = st => shown.filter(r => tracking[r.job_url] === st).sort((a, b) => String(tracked[b.job_url]?.updated_at || "").localeCompare(String(tracked[a.job_url]?.updated_at || "")));
+  const cols = COLS.map(([st, label]) => { const cs = by(st);
+    return `<section class="col c-${st}" aria-label="${label}"><h2>${label}<span>${cs.length}</span></h2>${cs.map(card).join("") || `<p class="colempty">${{ saved: "Jobs you save show up here.", applied: "Move a job here when you apply.", interviewing: "Jobs you're interviewing for.", offer: "Offers land here." }[st]}</p>`}</section>`; }).join("");
+  const done = ["hired", "rejected"].flatMap(by);
+  return `<div class="board">${cols}</div>` + (done.length ? `<details class="closed"><summary>Hired and rejected <span>${done.length}</span></summary><div class="closedlist">${done.map(card).join("")}</div></details>` : "");
+}
+
+// ---------- Dot's follow-up nudge and the weekly progress line ----------
+// Job details for everything tracked, also for jobs that aren't in today's matches.
+async function loadTrackedJobs() {
+  const urls = Object.keys(tracking).filter(u => tracking[u] && tracking[u] !== "not_relevant");
+  const missing = urls.filter(u => !trackedJobs[u]);
+  if (missing.length) {
+    const { data } = await sb.from("jobs").select("url,title,company,location,mode,open,first_seen").in("url", missing);
+    (data || []).forEach(j => trackedJobs[j.url] = j);
+  }
+  return urls.map(u => trackedJobs[u]).filter(Boolean);
+}
+const snoozeKey = url => "sorted-nudge:" + url;
+const snoozed = url => { try { return Number(localStorage.getItem(snoozeKey(url)) || 0) > Date.now(); } catch { return false; } };
+function drawNudge() {
+  const due = Object.keys(tracking).filter(u => tracking[u] === "applied" && tracked[u]?.applied_at && Date.now() - new Date(tracked[u].applied_at) >= 7 * 864e5 && !snoozed(u) && trackedJobs[u])
+    .sort((a, b) => String(tracked[a].applied_at).localeCompare(String(tracked[b].applied_at)));
+  const box = $("nudge");
+  if (!due.length) { box.hidden = true; box.innerHTML = ""; return; }
+  const u = due[0], j = trackedJobs[u], more = due.length - 1;
+  box.hidden = false;
+  box.innerHTML = `<span class="dot" data-mood="wink" data-size="56"></span>
+    <div class="nmain"><p><b>You applied to ${esc(j.title)} at ${esc(j.company)} ${daysAgo(tracked[u].applied_at)}.</b> No news yet? A short, friendly follow-up often gets a reply.</p>
+    <div class="row"><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open the job</a><button type="button" data-nudge="interviewing">I got an interview</button><button type="button" class="link" data-nudge="snooze">Remind me next week</button>${more ? `<span class="muted">${more} more waiting to hear back</span>` : ""}</div></div>`;
+  box.dataset.url = u;
+}
+$("nudge").addEventListener("click", async e => {
+  const b = e.target.closest("[data-nudge]"); if (!b) return;
+  const url = $("nudge").dataset.url;
+  if (b.dataset.nudge === "snooze") { try { localStorage.setItem(snoozeKey(url), String(Date.now() + 7 * 864e5)); } catch {} drawNudge(); return; }
+  const now = new Date().toISOString();
+  const { error } = await sb.from("tracking").upsert({ user_id: user.id, job_url: url, status: "interviewing", updated_at: now, applied_at: tracked[url].applied_at });
+  if (error) return;
+  tracking[url] = "interviewing"; tracked[url].updated_at = now; writeCache();
+  drawNudge(); drawWeek(); if (tab === "tracked") renderList(null, true); else { const r = rows.find(x => x.job_url === url); if (r) r.f.status = STATUS_LABEL.interviewing; drawList(true); }
+});
+function drawWeek() {
+  const day = 864e5, start = new Date(); start.setHours(0, 0, 0, 0);
+  const applied = Object.keys(tracked).filter(u => APPLIED_UP.includes(tracking[u]) && tracked[u].applied_at).map(u => new Date(tracked[u].applied_at));
+  const n = applied.filter(d => d > start - 6 * day).length;
+  const interviews = Object.values(tracking).filter(st => st === "interviewing").length;
+  const days = Array.from({ length: 7 }, (_, i) => { const d0 = +start - (6 - i) * day; const c = applied.filter(d => d >= d0 && d < d0 + day).length;
+    return `<i class="${c ? "on" : ""}" title="${new Date(d0).toLocaleDateString(undefined, { weekday: "long" })}: ${c} applied"></i>`; }).join("");
+  $("week").hidden = !Object.keys(tracking).length && !n;
+  $("week").innerHTML = `<span class="wdays" aria-hidden="true">${days}</span><span>${n
+    ? `You applied to <b>${n} ${n === 1 ? "job" : "jobs"}</b> this week${interviews ? `, and ${interviews} ${interviews === 1 ? "is" : "are"} at interview` : ""}.`
+    : "No applications yet this week. When you apply, mark the job <b>Applied</b> and it counts here."}</span>`;
 }
 
 function clearFilters() { filters = Object.assign(blankFilters(), { sort: filters.sort }); keepFilters(); drawList(); }
@@ -360,15 +486,25 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") document.que
 
 $("list").onchange = async e => {
   const s = e.target.closest("select[data-url]"); if (!s) return;
-  const url = s.dataset.url, status = s.value;
-  if (status) await sb.from("tracking").upsert({ user_id: user.id, job_url: url, status, updated_at: new Date().toISOString() });
-  else await sb.from("tracking").delete().eq("user_id", user.id).eq("job_url", url);
-  tracking[url] = status; writeCache();
+  const url = s.dataset.url, status = s.value, now = new Date().toISOString();
+  // The applied date is set the first time a job reaches Applied (or later), and kept after that.
+  const applied_at = tracked[url]?.applied_at || (APPLIED_UP.includes(status) ? now : null);
+  if (status) {
+    let { error } = await sb.from("tracking").upsert({ user_id: user.id, job_url: url, status, updated_at: now, applied_at });
+    if (error) await sb.from("tracking").upsert({ user_id: user.id, job_url: url, status, updated_at: now });
+  } else await sb.from("tracking").delete().eq("user_id", user.id).eq("job_url", url);
+  tracking[url] = status;
+  if (status) tracked[url] = { updated_at: now, applied_at }; else delete tracked[url];
+  writeCache(); drawWeek(); loadTrackedJobs().then(drawNudge);
   if (status === "not_relevant") { if (tab === "new") { setMatchRows(); drawList(true); } else renderList(null, true); return; }
   const r = rows.find(x => x.job_url === url); if (r) r.f.status = STATUS_LABEL[status || ""];
+  if (tab === "tracked") { drawList(true); $("list").querySelector(`select[data-url="${CSS.escape(url)}"]`)?.focus(); return; }
   s.classList.toggle("set", !!status);
   drawFilters();
 };
+$("list").addEventListener("click", e => {
+  const b = e.target.closest("[data-note]"); if (b) openNote(b.dataset.note, b);
+});
 $("resetForm").onsubmit = async e => {
   e.preventDefault();
   const { error } = await sb.auth.updateUser({ password: $("newpw").value });
