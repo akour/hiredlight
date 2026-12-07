@@ -13,7 +13,7 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://hiredlight.sort3d.space/">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <script>/* Sign-in links (invites, email confirmations, resets) that land here belong to the account page. */
 if (/access_token=|error_description=/.test(location.hash)) location.replace("app.html" + location.hash);</script>
 </head>
@@ -38,6 +38,7 @@ if (/access_token=|error_description=/.test(location.hash)) location.replace("ap
     <p class="fine" id="fine">Free for 7 days, no card needed. Then your top 3 matches a day free, or every match for $9 a month.</p>
 
     <figure class="shot" aria-label="The Hiredlight matches page, with example jobs">
+      <span class="dot" id="heroDot" data-mood="search" data-size="96" data-talk></span>
       <div class="win">
         <div class="win-bar"><b></b><b></b><b></b><span>hiredlight.sort3d.space</span></div>
         <div class="win-body">
@@ -112,6 +113,7 @@ if (/access_token=|error_description=/.test(location.hash)) location.replace("ap
   </section>
 
   <section class="cta" aria-labelledby="c-h">
+    <span class="dot say-right" data-mood="lit" data-size="88" data-talk></span>
     <h2 id="c-h">Be first to the jobs you want</h2>
     <p>Tell Hiredlight what you're looking for. Your first matches show up straight away.</p>
     <div class="row"><a class="btn acc lg" href="start.html">Get started free</a><a class="btn ghost lg" href="app.html">Sign in</a></div>
@@ -126,12 +128,12 @@ if (/access_token=|error_description=/.test(location.hash)) location.replace("ap
     <div><h4>Account</h4><ul><li><a href="app.html">Sign in</a></li><li><a href="start.html">Create an account</a></li><li><a href="account.html">Account settings</a></li></ul></div>
     <div><h4>Legal</h4><ul><li><a href="terms.html">Terms of service</a></li><li><a href="privacy.html">Privacy notice</a></li><li><a href="refunds.html">Refund policy</a></li></ul></div>
   </div>
-  <div class="fbot"><span>© 2026 Hiredlight</span><a href="mailto:hired@sort3d.space">hired@sort3d.space</a></div>
+  <div class="fbot"><span class="dot-note"><span class="dot" data-mood="sleep" data-size="22"></span>© 2026 Hiredlight. Dot checks again tomorrow morning.</span><a href="mailto:hired@sort3d.space">hired@sort3d.space</a></div>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=12"></script>
-<script src="common.js?v=12"></script>
+<script src="config.js?v=13"></script>
+<script src="common.js?v=13"></script>
 <script>
 (async () => {
   $("ask").onsubmit = e => {
@@ -157,6 +159,46 @@ if (/access_token=|error_description=/.test(location.hash)) location.replace("ap
     <ul><li>Every match, every day</li><li>Search, filters and sorting across all matches</li>${s.trial_enabled && !s.trial_card_required ? "<li>No card needed for the trial</li>" : ""}<li>Cancel anytime</li></ul><a class="btn primary" href="start.html">${s.trial_enabled ? "Start your free trial" : "Get started"}</a></div>`);
   $("plans").innerHTML = plans.join("");
   if (plans.length === 1) $("plans").style.maxWidth = "420px";
+})();
+</script>
+<script src="dot.js?v=13"></script>
+<script>
+/* Dot reads the example matches when the page opens, then greets you for the time of day. */
+(() => {
+  const dot = document.getElementById("heroDot");
+  if (!dot || !window.Dot) return;
+  const rows = [...document.querySelectorAll(".win-row")];
+  const h = new Date().getHours(), night = h >= 22 || h < 5;
+  const greet = h < 12 ? "Morning! I lit up for 14 jobs today." : h < 18 ? "Afternoon! 14 new ones fit you today." : "Evening. 14 fit today. I check again at sunrise.";
+  const finish = () => {
+    Dot.lookAt(null);
+    rows.forEach((r, i) => { r.classList.remove("scan"); if (i < 3) r.classList.add("lit"); });
+    if (night) { Dot.setMood(dot, "sleep"); Dot.say(dot, "Reading tonight's postings. Tap to wake me.", 6000); }
+    else { Dot.setMood(dot, "lit"); Dot.say(dot, greet, 5200); setTimeout(() => { if (dot.dataset.mood === "lit") Dot.setMood(dot, "calm"); }, 5200); }
+  };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
+  let i = 0;
+  const step = () => {
+    rows.forEach(r => r.classList.remove("scan"));
+    if (i >= rows.length) { finish(); return; }
+    const r = rows[i];
+    r.classList.add("scan"); Dot.lookAt(r);
+    if (i < 3) setTimeout(() => r.classList.add("lit"), 260);
+    i++; setTimeout(step, 520);
+  };
+  setTimeout(step, 700);
+
+  /* Type a job title and Dot looks at it. */
+  const q = document.getElementById("q_title");
+  let t;
+  q.addEventListener("input", () => {
+    clearTimeout(t);
+    const v = q.value.trim().slice(0, 40);
+    if (!v) { Dot.lookAt(null); Dot.setMood(dot, "calm"); return; }
+    Dot.lookAt(q);
+    t = setTimeout(() => { Dot.setMood(dot, "lit"); Dot.say(dot, `${v}? I'll keep an eye out for those.`, 4200); }, 650);
+  });
+  q.addEventListener("blur", () => { Dot.lookAt(null); });
 })();
 </script>
 </body>

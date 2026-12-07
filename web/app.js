@@ -89,7 +89,7 @@ async function findNow(replace) {
   tab = "new";
   document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("primary", b.dataset.tab === "new"));
   $("n").textContent = "…"; $("nsub").textContent = "checking today's open jobs";
-  $("list").innerHTML = `<div class="jobs empty searching" role="status"><span class="lamp" aria-hidden="true"></span><b>Finding your matches</b>Checking every open job we collected against your picks. This takes a few seconds.</div>`;
+  $("list").innerHTML = `<div class="jobs empty searching" role="status"><span class="dot" data-mood="search" data-size="72"></span><b>Finding your matches</b>Checking every open job we collected against your picks. This takes a few seconds.</div>`;
   let note = "";
   try {
     const r = await matchNow(replace);
@@ -284,7 +284,7 @@ function drawList(keepLimit) {
   $("list").innerHTML = shown.length ? `<div class="jobs">${rowsHtml}</div>`
     : filtered ? `<div class="jobs empty"><b>No matches with these filters</b>Remove a filter or <button type="button" class="link" data-clear>clear all filters</button> to see every match.</div>`
     : `<div class="jobs empty">${tab === "new"
-      ? (profile.titles?.length ? "<b>No matches yet</b>New jobs are collected every morning. If this stays empty for a few days, add more titles or places to your picks." : "<b>Tell us what you're looking for</b>Add your job titles under Your picks and save. Matches start with the next morning check.")
+      ? (profile.titles?.length ? "<span class=\"dot\" data-mood=\"hmm\" data-size=\"72\"></span><b>No matches yet</b>New jobs are collected every morning. If this stays empty for a few days, add more titles or places to your picks." : "<b>Tell us what you're looking for</b>Add your job titles under Your picks and save. Matches start with the next morning check.")
       : "<b>Nothing tracked yet</b>Use the Track menu on any match to save it or mark it applied."}</div>`;
   $("more").innerHTML = left > 0 ? `<div class="more"><span class="muted">Showing ${page.length} of ${shown.length}</span>
     <button type="button" id="moreBtn">Show ${Math.min(PAGE, left)} more</button>${left > PAGE ? `<button type="button" class="link" id="allBtn">Show all ${shown.length}</button>` : ""}</div>` : "";
