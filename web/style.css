@@ -501,3 +501,15 @@ th{font-weight:500;color:var(--mute)}
   .dot .dot-glow,.dot .dot-spark,.dot .dot-z,.dot.hop{animation:none}
   .dot .dot-body,.dot .dot-pupils,.dot-say,.win-row::before{transition:none}
 }
+
+/* Light / dark switch (theme.js). A saved choice overrides the device setting. */
+html[data-theme="light"]{color-scheme:light}
+html[data-theme="dark"]{color-scheme:dark}
+.theme-tg{display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink2);cursor:pointer;margin-left:auto;transition:background .15s,color .15s,border-color .15s}
+header nav ~ .theme-tg{margin-left:0}
+.flowhead .theme-tg{margin-left:0}
+.theme-tg:hover{background:var(--hover);color:var(--ink);border-color:var(--line2)}
+.theme-tg:focus-visible{outline:2px solid var(--lampInk);outline-offset:2px}
+.theme-tg svg{transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+.theme-tg:active svg{transform:rotate(-30deg) scale(.9)}
+@media (prefers-reduced-motion:reduce){.theme-tg svg{transition:none}}
