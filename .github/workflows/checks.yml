@@ -1,0 +1,29 @@
+# Runs on every pull request (and on main): engine tests, the engine dry run, a syntax check of every page script,
+# and the browser test of the matches page. A PR is merged only when this passes.
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: { group: "checks-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Engine tests
+        run: node --test engine/*.test.mjs
+      - name: Engine dry run (fake database, fake email)
+        run: node engine/run.smoke.mjs
+      - name: Page scripts parse
+        run: for f in web/*.js; do node --check "$f" || exit 1; done
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install browser
+        run: pip install playwright==1.* && python -m playwright install --with-deps chromium
+      - name: Matches page in a browser (stand-in database)
+        run: python tests/web/app_test.py

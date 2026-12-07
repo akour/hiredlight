@@ -17,6 +17,19 @@ Notes for Claude working in this repo. Ahmed Akour owns the product and makes th
 - The site deploys from `main` (Cloudflare Pages). A PR branch gets a preview at `<branch>.hiredlight.pages.dev`.
 - Pushes to `supabase/**` run the "Sorted setup" workflow, which applies new files in `supabase/migrations`.
 
+## How changes ship
+Standard practice, so every change has a record and can be undone on its own:
+1. **Branch** from `main`, one branch per feature or fix, named for it (`job-tracker`, `fix-signin-email`).
+2. **Small, focused PRs.** One feature or big change per PR; don't mix unrelated work. Tiny fixes may be bundled.
+3. **Write the PR** with the template: what changed, why, how it was tested, database changes, risk and how to undo.
+4. **Checks must pass** (`.github/workflows/checks.yml` runs on every PR): engine tests, engine dry run,
+   page script syntax, and the browser test in `tests/web/`. Add or update a test when you add a feature.
+5. **Squash-merge** once checks pass (Ahmed already agreed to the work), then delete the branch.
+6. **Database changes** go in a new numbered file in `supabase/migrations`; never edit one that has run.
+   Only add (columns, tables), and keep the site working before and after the change is applied.
+7. **Undo** a bad change by reverting its PR on GitHub, not by hand-editing `main`.
+8. **Never commit secrets.** Keys live in GitHub Actions secrets and Supabase function secrets.
+
 ## Team log
 Ahmed's Sorted Studio tracker: https://claude.ai/artifact/A6ok1iRqfJv8Un6anBqDH5 (a Data dashboard).
 After any piece of work, add one short row per thing done to the JSON file behind its `datasets/activity` source,
