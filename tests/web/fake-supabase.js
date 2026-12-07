@@ -19,6 +19,7 @@ const DB = window.__DB = {
              { user_id: U, job_url: J[8].url, status: "rejected", updated_at: iso(4), applied_at: iso(20) }],
   notes: [{ user_id: U, job_url: J[3].url, body: "Spoke to Dana, the recruiter. Salary band 90-110k." }],
 };
+if (/[?&]resume=1/.test(location.search)) Object.assign(DB.profiles[0], { resume_path: "u1/resume.pdf", resume_name: "cv.pdf" });
 window.__writes = [];
 const pk = { tracking: ["user_id","job_url"], notes: ["user_id","job_url"], profiles: ["user_id"] };
 function q(t) {
@@ -47,7 +48,9 @@ function q(t) {
   return api;
 }
 const user = { id: U, email: "test@example.com", user_metadata: {} };
-window.supabase = { createClient: () => ({ from: q, auth: {
+window.supabase = { createClient: () => ({ from: q,
+  storage: { from: () => ({ remove: async () => ({}), upload: async () => ({}), createSignedUrl: async () => ({ data: { signedUrl: "about:blank" } }) }) },
+  auth: {
   onAuthStateChange(cb) { setTimeout(() => cb("SIGNED_IN", { user }), 0); return { data: { subscription: { unsubscribe() {} } } }; },
   getSession: async () => ({ data: { session: { user, access_token: "x" } } }), getUser: async () => ({ data: { user } }),
   signOut: async () => ({}), updateUser: async () => ({}) } }) };

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="favicon.svg" type="image/svg+xml">
 <title>Account · Sorted</title>
-<link rel="stylesheet" href="style.css?v=17"><script src="/theme.js?v=1"></script>
+<link rel="stylesheet" href="style.css?v=18"><script src="/theme.js?v=1"></script>
 </head>
 <body>
 <div class="topbar"><header><a class="logo" href="./"><i></i>Sorted</a><nav id="topnav"></nav></header></div>
 <div class="wrap">
 <main id="main" class="acctpage" hidden>
-    <nav class="acctnav" aria-label="Account sections"><a href="#profile">Profile</a><a href="#plan">Plan</a><a href="#alerts">Match emails</a><a href="#resumeSec">Resume</a><a href="#security">Password</a><a href="#session">Sign out</a></nav>
+    <nav class="acctnav" aria-label="Account sections"><a href="#profile">Profile</a><a href="#plan">Plan</a><a href="#alerts">Match emails</a><a href="#resumeSec" id="resumeNav" hidden>Resume</a><a href="#security">Password</a><a href="#session">Sign out</a></nav>
     <div class="acctmain">
     <h1>Account</h1>
     <p class="muted" id="who"></p>
@@ -47,17 +47,14 @@
       </form>
     </section>
 
-    <section class="setrow" id="resumeSec" aria-labelledby="h-resume">
-      <div class="setlabel"><h2 id="h-resume">Resume</h2><p>Kept private. Only you can open it.</p></div>
+    <section class="setrow" id="resumeSec" aria-labelledby="h-resume" hidden>
+      <div class="setlabel"><h2 id="h-resume">Resume</h2><p>Resume uploads are paused until a feature uses them. You can still open or remove one you added.</p></div>
       <div class="setbody">
         <p id="resumeName" style="margin:0 0 12px">No resume uploaded.</p>
         <div class="row">
-          <label for="resume" class="btn" id="resumeBtn">Upload a resume</label>
-          <input type="file" id="resume" hidden accept=".pdf,.docx,.txt,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
           <button type="button" id="resumeOpen" hidden>Open</button>
           <button type="button" class="link" id="resumeRemove" hidden>Remove</button>
         </div>
-        <p class="hint">PDF, DOCX or TXT, up to 5 MB.</p>
         <p class="msg" id="resumeMsg" role="status"></p>
       </div>
     </section>
@@ -82,7 +79,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=14"></script>
 <script src="common.js?v=14"></script>
-<script src="account.js?v=16"></script>
+<script src="account.js?v=17"></script>
 <script src="legal.js?v=14"></script>
 </body>
 </html>
