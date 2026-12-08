@@ -83,7 +83,7 @@ with sync_playwright() as pw:
     h.route(lambda url: not url.startswith(BASE) and "supabase.js" not in url, lambda r: r.abort())
     h.add_init_script("window.__signedOut = true")
     h.goto(BASE + "/index.html"); h.wait_for_timeout(800)
-    check("home: no free trial anywhere", "trial" not in h.inner_text("body").lower(), [l for l in h.inner_text("body").splitlines() if "trial" in l.lower()])
+    check("home: no free trial anywhere", not any(w in h.inner_text("body").lower() for w in ("trial", "try everything free")), [l for l in h.inner_text("body").splitlines() if "trial" in l.lower()])
     for page in ("terms.html", "refunds.html"):
         h.goto(BASE + "/" + page); h.wait_for_timeout(200)
         check(f"{page}: no free trial", "trial" not in h.inner_text("body").lower())
