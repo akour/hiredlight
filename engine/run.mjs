@@ -7,6 +7,7 @@ import { discoverCompanyJobs } from "./sources.mjs";
 import { scoreJob, detectMode, entitlement, parseSynonyms, dedupeKey } from "./matching.mjs";
 import { db, upsert, allRows, loadSettings, configured } from "./db.mjs";
 import { buildEmail } from "./email.mjs";
+import { pickOfTheDay, dayStats, ammanDay, ammanHour } from "./daily.mjs";
 
 const { RESEND_API_KEY, EMAIL_FROM = "Sorted <jobs@example.com>", SITE_URL = "http://localhost:8080", UNSUBSCRIBE_SECRET = "", FORCE_REFRESH } = process.env;
 const now = new Date();
@@ -52,6 +53,23 @@ if (FORCE_REFRESH === "true" || !lastRefresh || lastRefresh.started_at.slice(0, 
   Object.assign(report, { refreshed: true, companies: metrics.companiesScanned, sources_ok: metrics.sourcesSucceeded, jobs_found: metrics.jobsDiscovered });
   await db(`runs?id=eq.${run.id}`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ finished_at: new Date().toISOString(), report }) });
   console.log("Refresh:", report);
+}
+
+// ---------- 1b. Top 3 picks of the day (public page web/today.html) ----------
+// Once per Amman day, on the first run from 6am (after the night's job collection).
+const pickDay = ammanDay(now);
+if (ammanHour(now) >= 6) {
+  try {
+    const have = await db(`daily?day=eq.${pickDay}&select=day`);
+    if (!have.length) {
+      const all = await allRows("jobs?open=eq.true&select=url,title,company,location,mode,first_seen");
+      const picks = pickOfTheDay(all, { day: pickDay, now });
+      if (picks.length) {
+        await db("daily", { method: "POST", headers: { prefer: "return=minimal" }, body: JSON.stringify({ day: pickDay, picks, stats: dayStats(all, now) }) });
+        report.daily_picks = picks.length;
+      }
+    }
+  } catch (e) { console.log("Picks of the day skipped:", e.message); }
 }
 
 // ---------- 2. Match everyone ----------

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<title>Top 3 picks of the day · Sorted</title>
+<meta name="description" content="Three fresh openings picked every morning from employers' own career sites by Sorted.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Sorted">
+<meta property="og:title" content="Top 3 picks of the day · Sorted">
+<meta property="og:description" content="Three fresh openings picked every morning from employers' own career sites.">
+<meta property="og:url" content="https://sort3d.space/today.html">
+<meta property="og:image" content="https://sort3d.space/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://sort3d.space/today.html">
+<link rel="stylesheet" href="style.css?v=20"><script src="/theme.js?v=1"></script>
+</head>
+<body>
+<div class="topbar"><header>
+  <a class="logo" href="./"><i></i>Sorted</a>
+  <nav aria-label="Account"><a class="navlink" href="app.html">Sign in</a><a class="btn primary" href="start.html">Get started</a></nav>
+</header></div>
+
+<div class="wrap">
+<main class="today" id="main">
+  <section class="thead">
+    <span class="dot" data-mood="lit" data-size="88" data-talk></span>
+    <div>
+      <p class="tkicker">Sorted's picks of the day</p>
+      <h1 id="tTitle">Three jobs worth a look today</h1>
+      <p class="tsub" id="tSub" aria-live="polite">Loading today's picks…</p>
+    </div>
+  </section>
+
+  <p class="tnote" id="tNote" hidden></p>
+  <ol class="tpicks" id="tPicks" aria-label="Picks of the day"></ol>
+
+  <div class="tshare" id="tShare" hidden>
+    <a class="btn" id="tLinkedIn" target="_blank" rel="noopener">Share on LinkedIn</a>
+    <button type="button" id="tCopyLink">Copy link</button>
+    <button type="button" id="tCopyPost" hidden>Copy LinkedIn post</button>
+    <span class="msg" id="tShareMsg" role="status"></span>
+  </div>
+
+  <nav class="tdays" aria-label="Other days"><a id="tPrev" hidden>Previous day</a><a id="tNext" hidden>Next day</a></nav>
+
+  <section class="tcta">
+    <div>
+      <h2>These are picked for everyone. Sorted picks for you.</h2>
+      <p>Tell Sorted the job titles, places and level you're after. Every morning it checks employers' own career sites and sends you only the new openings that match.</p>
+    </div>
+    <a class="btn primary" href="start.html">Get your own picks</a>
+  </section>
+</main>
+</div>
+
+<footer><div class="fin" style="grid-template-columns:1fr auto">
+  <div><a class="logo" href="./"><i></i>Sorted</a><p>New jobs you picked, straight from employers' career sites, every morning.</p></div>
+  <div><ul style="display:flex;gap:18px;list-style:none;padding:0;margin:0;flex-wrap:wrap"><li><a href="./">Home</a></li><li><a href="terms.html">Terms</a></li><li><a href="privacy.html">Privacy</a></li></ul></div>
+</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js?v=14"></script>
+<script src="common.js?v=14"></script>
+<script src="dot.js?v=14"></script>
+<script src="today.js?v=1"></script>
+</body>
+</html>

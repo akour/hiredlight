@@ -10,6 +10,7 @@ process.env.SITE_URL = "https://hiredlight.example";
 
 const hourNow = new Date().getUTCHours();
 const T = {
+  daily: [],
   settings: Object.entries({ free_tier_enabled: true, free_tier_daily_matches: 3, trial_enabled: true, trial_days: 7, trial_card_required: false,
     email_job_cap: 10, freshness_days: 30, min_score: 55, email_daily_limit: 95,
     sources_enabled: { greenhouse: true }, synonyms: "machine learning engineer = applied scientist, ml engineer" }).map(([key, value]) => ({ key, value })),
@@ -87,6 +88,9 @@ const trialMail = emails.find(e => e.to[0] === "trial@x.com");
 assert.equal((trialMail.html.match(/\d+%<\/span>/g) || []).length, 10, "email shows the top 10");
 assert.ok(/See all 14 matches/.test(trialMail.html), "email links to the rest");
 assert.ok(trialMail.text && trialMail.text.includes("See all 14 matches"), "email has a plain-text part");
+{ const h = Number(new Date().toLocaleString("en-GB", { timeZone: "Asia/Amman", hour: "2-digit", hourCycle: "h23" }));
+  if (h >= 6) assert.ok(T.daily.length === 1 && T.daily[0].picks.length > 0 && T.daily[0].stats.open_jobs > 0, "picks of the day saved");
+  else assert.equal(T.daily.length, 0, "no picks before 6am Amman"); }
 assert.ok(trialMail.html.includes("21156 Sareeh, Irbid, Jordan") && trialMail.text.includes("21156 Sareeh, Irbid, Jordan"), "email has the postal address");
 assert.ok(trialMail.headers["List-Unsubscribe"].includes("/functions/v1/unsubscribe?u="), "one-click unsubscribe header");
 assert.ok(T.matches.every(m => m.emailed_at), "matches marked emailed");
