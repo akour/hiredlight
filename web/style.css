@@ -627,9 +627,12 @@ button.danger:disabled{opacity:.5;cursor:not-allowed}
 .tpick:first-child{border-top:0}
 .tpick::before{content:counter(pick);font:600 26px/1 var(--font,inherit);letter-spacing:-.04em;color:var(--mute);text-align:center}
 .tpick:first-child::before{color:var(--lamp)}
-.tpick h2{margin:0;font-size:18px;line-height:1.3;letter-spacing:-.02em}
-.tpick h2 a{text-decoration:none}
-.tpick h2 a:hover{text-decoration:underline}
+.tpick h3{margin:0;font-size:18px;line-height:1.3;letter-spacing:-.02em}
+.tpick h3 a{text-decoration:none}
+.tpick h3 a:hover{text-decoration:underline}
+.tgroups{display:grid;gap:28px}
+.tniche h2{margin:0 0 10px;font-size:15px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.tniche h2::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--lamp)}
 .twhere{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:0 12px;font-size:14px;color:var(--mute)}
 .twhere strong{color:var(--ink2);font-weight:500}
 .twhy{margin:6px 0 0;font-size:13px;color:var(--ink2)}

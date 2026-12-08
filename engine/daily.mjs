@@ -48,3 +48,12 @@ export function dayStats(jobs, now = new Date()) {
   return { open_jobs: open.length, companies: new Set(open.map(j => j.company)).size,
     new_today: open.filter(j => (now - new Date(j.first_seen)) / 864e5 <= 1).length };
 }
+
+// Niches shown on the page, in this order. Companies carry their niche in companies.industry.
+export const NICHES = ["Mobile games", "App growth & marketing", "AI", "SaaS & tools"];
+
+// Three picks per niche. industryOf maps a company name to its niche; jobs from companies without one are left out.
+export function picksByNiche(jobs, industryOf, { day, now = new Date(), count = 3 } = {}) {
+  return NICHES.flatMap(niche => pickOfTheDay(jobs.filter(j => industryOf[j.company] === niche), { day, now, count })
+    .map(p => ({ ...p, niche })));
+}

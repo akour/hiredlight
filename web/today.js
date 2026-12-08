@@ -11,9 +11,15 @@ const fmt = n => Number(n || 0).toLocaleString("en-US");
 const say = (text, bad) => { $("tShareMsg").textContent = text; $("tShareMsg").classList.toggle("err", !!bad); };
 let row = null;
 
+// Picks grouped by niche, in the order the engine saved them. Older days have no niche: one group.
+const groups = picks => picks.reduce((g, p) => { const k = p.niche || ""; const last = g[g.length - 1];
+  if (last && last.niche === k) last.picks.push(p); else g.push({ niche: k, picks: [p] }); return g; }, []);
+const where = p => MODE[p.mode] ? ` (${MODE[p.mode]}${p.location && p.mode !== "remote" ? `, ${p.location}` : ""})` : p.location ? ` (${p.location})` : "";
+
 function postText(r) {
-  const lines = r.picks.map((p, i) => `${i + 1}. ${p.title} at ${p.company}${MODE[p.mode] ? ` (${MODE[p.mode]}${p.location && p.mode !== "remote" ? `, ${p.location}` : ""})` : p.location ? ` (${p.location})` : ""}`);
-  return [`Top 3 picks of the day, ${nice(r.day, { weekday: "short", day: "numeric", month: "short" })}:`, "", ...lines, "",
+  const gs = groups(r.picks), multi = gs.length > 1 || gs[0]?.niche;
+  const lines = gs.flatMap(g => [...(multi ? [g.niche] : []), ...g.picks.map((p, i) => `${i + 1}. ${p.title} at ${p.company}${where(p)}`), ""]);
+  return [`${multi ? "Top picks of the day, 3 per niche" : "Top 3 picks of the day"}, ${nice(r.day, { weekday: "short", day: "numeric", month: "short" })}:`, "", ...lines,
     `Sorted checked ${fmt(r.stats.open_jobs)} open jobs at ${fmt(r.stats.companies)} companies this morning to find these.`,
     `Get picks for your own job title every morning: ${SITE}/today.html?day=${r.day}`].join("\n");
 }
@@ -21,21 +27,24 @@ function postText(r) {
 function draw(r, today) {
   row = r;
   const isToday = r.day === today;
-  $("tTitle").textContent = isToday ? "Three jobs worth a look today" : `Three jobs worth a look, ${nice(r.day, { weekday: "long", day: "numeric", month: "long" })}`;
+  const gs = groups(r.picks), multi = gs.length > 1 || !!gs[0]?.niche;
+  const what = multi ? "Three jobs worth a look in every niche" : "Three jobs worth a look";
+  $("tTitle").textContent = isToday ? `${what} today` : `${what}, ${nice(r.day, { weekday: "long", day: "numeric", month: "long" })}`;
   const s = r.stats || {};
   $("tSub").textContent = `${nice(r.day)}. Picked from ${fmt(s.open_jobs)} open jobs at ${fmt(s.companies)} companies${s.new_today ? `, ${fmt(s.new_today)} of them new in the last day` : ""}.`;
-  $("tPicks").innerHTML = r.picks.map(p => `<li class="tpick">
+  const item = p => `<li class="tpick">
     <div class="tbody">
-      <h2><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a></h2>
+      <h3><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a></h3>
       <p class="twhere"><strong>${esc(p.company)}</strong>${p.location ? `<span>${esc(p.location)}</span>` : ""}</p>
       <p class="twhy">${esc(p.why || "")}</p>
     </div>
     <a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="View ${esc(p.title)} at ${esc(p.company)}">View job</a>
-  </li>`).join("");
+  </li>`;
+  $("tPicks").innerHTML = gs.map(g => `<section class="tniche"${g.niche ? ` aria-label="${esc(g.niche)}"` : ""}>${g.niche ? `<h2>${esc(g.niche)}</h2>` : ""}<ol class="tpicks">${g.picks.map(item).join("")}</ol></section>`).join("");
   const link = `${SITE}/today.html?day=${r.day}`;
   $("tLinkedIn").href = "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(link);
   $("tShare").hidden = false;
-  document.title = `${isToday ? "Top 3 picks of the day" : "Top 3 picks, " + nice(r.day, { day: "numeric", month: "short" })} · Sorted`;
+  document.title = `${isToday ? (multi ? "Top picks of the day" : "Top 3 picks of the day") : "Top 3 picks, " + nice(r.day, { day: "numeric", month: "short" })} · Sorted`;
 }
 
 async function nav(day) {

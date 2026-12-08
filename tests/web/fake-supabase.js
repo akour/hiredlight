@@ -22,9 +22,9 @@ const DB = window.__DB = {
     { day: new Date(Date.now() - day).toLocaleDateString("en-CA", { timeZone: "Asia/Amman" }), stats: { open_jobs: 3700, companies: 70, new_today: 150 },
       picks: [{ url: J[6].url, title: "Yesterday pick", company: "Wayne", location: "Paris", mode: "hybrid", why: "Hybrid, posted in the last day" }] },
     { day: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Amman" }), stats: { open_jobs: 3754, companies: 70, new_today: 212 },
-      picks: [{ url: J[0].url, title: J[0].title, company: "Acme", location: "Remote, Europe", mode: "remote", why: "Remote, senior role, posted in the last day" },
-              { url: J[3].url, title: J[3].title, company: "Umbrella", location: "Remote", mode: "remote", why: "Remote, senior role, posted in the last day" },
-              { url: J[1].url, title: J[1].title, company: "Globex", location: "London", mode: "hybrid", why: "Hybrid, posted in the last day" }] }],
+      picks: [{ url: J[0].url, title: J[0].title, company: "Acme", location: "Remote, Europe", mode: "remote", why: "Remote, senior role, posted in the last day", niche: "AI" },
+              { url: J[3].url, title: J[3].title, company: "Umbrella", location: "Remote", mode: "remote", why: "Remote, senior role, posted in the last day", niche: "AI" },
+              { url: J[1].url, title: J[1].title, company: "Globex", location: "London", mode: "hybrid", why: "Hybrid, posted in the last day", niche: "Mobile games" }] }],
   notes: [{ user_id: U, job_url: J[3].url, body: "Spoke to Dana, the recruiter. Salary band 90-110k." }],
 };
 if (/[?&]resume=1/.test(location.search)) Object.assign(DB.profiles[0], { resume_path: "u1/resume.pdf", resume_name: "cv.pdf" });

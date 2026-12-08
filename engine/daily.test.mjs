@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pickOfTheDay, dayStats, ammanDay } from "./daily.mjs";
+import { pickOfTheDay, picksByNiche, dayStats, ammanDay, NICHES } from "./daily.mjs";
 
 const now = new Date("2026-12-08T09:00:00Z");
 const ago = h => new Date(now - h * 3600e3).toISOString();
@@ -31,4 +31,15 @@ test("same day gives the same picks; stats count", () => {
   assert.deepEqual(pickOfTheDay(jobs, { day: "2026-12-08", now }), pickOfTheDay([...jobs].reverse(), { day: "2026-12-08", now }));
   assert.deepEqual(dayStats([...jobs, J("x", "Old", "Co1", "remote", 200)], now), { open_jobs: 21, companies: 20, new_today: 20 });
   assert.equal(ammanDay(new Date("2026-12-07T22:30:00Z")), "2026-12-08");
+});
+
+test("three picks per niche, in niche order", () => {
+  const jobs = [J("g1", "Game Designer", "King", "remote", 2), J("g2", "UA Manager", "Rovio", "hybrid", 3), J("g3", "Producer", "Supercell", "onsite", 4), J("g4", "Artist", "Zynga", "onsite", 5),
+    J("a1", "ML Engineer", "OpenAI", "remote", 2), J("x1", "Chef", "Unknown Co", "remote", 1)];
+  const industry = { King: "Mobile games", Rovio: "Mobile games", Supercell: "Mobile games", Zynga: "Mobile games", OpenAI: "AI" };
+  const p = picksByNiche(jobs, industry, { day: "2026-12-08", now });
+  assert.deepEqual(p.map(x => x.niche), ["Mobile games", "Mobile games", "Mobile games", "AI"]);
+  assert.equal(p[0].url, "g1");
+  assert.ok(!p.some(x => x.url === "x1"), "companies without a niche are left out");
+  assert.equal(NICHES.length, 4);
 });

@@ -14,7 +14,7 @@ const T = {
   settings: Object.entries({ free_tier_enabled: true, free_tier_daily_matches: 3, trial_enabled: true, trial_days: 7, trial_card_required: false,
     email_job_cap: 10, freshness_days: 30, min_score: 55, email_daily_limit: 95,
     sources_enabled: { greenhouse: true }, synonyms: "machine learning engineer = applied scientist, ml engineer" }).map(([key, value]) => ({ key, value })),
-  runs: [], companies: [{ id: 1, name: "Acme AI", source_type: "greenhouse", source_url: "https://boards.greenhouse.io/acmeai", active: true }],
+  runs: [], companies: [{ id: 1, name: "Acme AI", source_type: "greenhouse", source_url: "https://boards.greenhouse.io/acmeai", active: true, industry: "AI" }],
   jobs: [{ url: "https://old/closed", title: "ML Engineer (old)", company: "Acme AI", location: "London", mode: "onsite", content: "", first_seen: new Date().toISOString(), last_seen: "2026-01-01T00:00:00Z", open: true }],
   profiles: [
     { user_id: "11111111-1111-1111-1111-111111111111", email: "trial@x.com", name: "Tia Trial", titles: ["machine learning engineer"], locations: [], remote_only: false, seniority: "", include_words: [], exclude_words: [], alert_channel: "both", email_hour: hourNow, timezone: "UTC", emails_paused: false, created_at: new Date().toISOString() },
