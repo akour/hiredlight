@@ -117,7 +117,7 @@ create table if not exists public.settings_log (
 insert into public.settings (key, value, description) values
   ('free_tier_enabled', 'true', 'Free tier on or off'),
   ('free_tier_daily_matches', '3', 'Matches a free user sees per day'),
-  ('trial_enabled', 'true', 'Free trial on or off'),
+  ('trial_enabled', 'false', 'Free trial on or off'),
   ('trial_days', '7', 'Trial length in days'),
   ('trial_card_required', 'false', 'Card needed to start the trial'),
   ('price_monthly_usd', '9', 'Monthly price shown and charged (USD)'),

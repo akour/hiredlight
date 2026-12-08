@@ -77,6 +77,16 @@ with sync_playwright() as pw:
     d.click("#deleteStart"); d.fill("#deleteConfirm", "DELETE"); d.click("#deleteGo"); d.wait_for_url("**/index.html*"); d.wait_for_timeout(300)
     check("delete: sends the confirmation", any(x and '"DELETE"' in x for x in sent), sent)
     check("delete: lands on the homepage with a goodbye note", d.is_visible("#goodbye"))
+    h = b.new_context().new_page()
+    h.on("pageerror", lambda e: errors.append(str(e)))
+    h.route("**/supabase.js", lambda r: r.fulfill(body=FAKE, content_type="application/javascript"))
+    h.route(lambda url: not url.startswith(BASE) and "supabase.js" not in url, lambda r: r.abort())
+    h.add_init_script("window.__signedOut = true")
+    h.goto(BASE + "/index.html"); h.wait_for_timeout(800)
+    check("home: no free trial anywhere", "trial" not in h.inner_text("body").lower(), [l for l in h.inner_text("body").splitlines() if "trial" in l.lower()])
+    for page in ("terms.html", "refunds.html"):
+        h.goto(BASE + "/" + page); h.wait_for_timeout(200)
+        check(f"{page}: no free trial", "trial" not in h.inner_text("body").lower())
     def today(query="", signed_out=False, size=(1280, 900), scheme="light"):
         ctx = b.new_context(viewport={"width": size[0], "height": size[1]}, color_scheme=scheme)
         ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
