@@ -88,7 +88,8 @@ with sync_playwright() as pw:
         pg.goto(BASE + "/today.html" + query); pg.wait_for_selector(".tpick"); pg.wait_for_timeout(400)
         return pg
     t = today(signed_out=True)
-    check("today: three picks", len(texts(t, ".tpick h2")) == 3, texts(t, ".tpick h2"))
+    check("today: three picks", len(texts(t, ".tpick h3")) == 3, texts(t, ".tpick h3"))
+    check("today: grouped by niche", texts(t, ".tniche h2") == ["AI", "Mobile games"], texts(t, ".tniche h2"))
     check("today: says how many jobs were checked", "3,754 open jobs at 70 companies" in t.inner_text("#tSub"), t.inner_text("#tSub"))
     check("today: LinkedIn share link", "linkedin.com/sharing" in (t.get_attribute("#tLinkedIn", "href") or ""))
     check("today: link to the previous day", t.is_visible("#tPrev"))
@@ -97,10 +98,10 @@ with sync_playwright() as pw:
     check("today: admin gets the copy-post button", t.is_visible("#tCopyPost"))
     t.click("#tCopyPost"); t.wait_for_timeout(200)
     post = t.evaluate("navigator.clipboard.readText()")
-    check("today: the post lists the three picks and the link", post.startswith("Top 3 picks of the day") and "1. Senior Product Manager, AI at Acme (Remote)" in post and "today.html?day=" in post, post)
+    check("today: the post lists the three picks and the link", post.startswith("Top picks of the day, 3 per niche") and "AI\n1. Senior Product Manager, AI at Acme (Remote)" in post and "Mobile games\n1. AI Product Manager at Globex" in post and "today.html?day=" in post, post)
     y = t.evaluate("__DB.daily[0].day")
     t = today("?day=" + y, signed_out=True)
-    check("today: an earlier day loads with a link forward", texts(t, ".tpick h2") == ["Yesterday pick"] and t.is_visible("#tNext"), texts(t, ".tpick h2"))
+    check("today: an earlier day loads with a link forward", texts(t, ".tpick h3") == ["Yesterday pick"] and t.is_visible("#tNext"), texts(t, ".tpick h3"))
     for scheme in ("light", "dark"):
         t = today(signed_out=True, size=(390, 844), scheme=scheme)
         check(f"today: phone, {scheme}: no sideways scroll", not t.evaluate("document.documentElement.scrollWidth > innerWidth"))

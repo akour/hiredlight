@@ -7,7 +7,7 @@ import { discoverCompanyJobs } from "./sources.mjs";
 import { scoreJob, detectMode, entitlement, parseSynonyms, dedupeKey } from "./matching.mjs";
 import { db, upsert, allRows, loadSettings, configured } from "./db.mjs";
 import { buildEmail } from "./email.mjs";
-import { pickOfTheDay, dayStats, ammanDay, ammanHour } from "./daily.mjs";
+import { picksByNiche, dayStats, ammanDay, ammanHour } from "./daily.mjs";
 
 const { RESEND_API_KEY, EMAIL_FROM = "Sorted <jobs@example.com>", SITE_URL = "http://localhost:8080", UNSUBSCRIBE_SECRET = "", FORCE_REFRESH } = process.env;
 const now = new Date();
@@ -63,7 +63,8 @@ if (ammanHour(now) >= 6) {
     const have = await db(`daily?day=eq.${pickDay}&select=day`);
     if (!have.length) {
       const all = await allRows("jobs?open=eq.true&select=url,title,company,location,mode,first_seen");
-      const picks = pickOfTheDay(all, { day: pickDay, now });
+      const industryOf = Object.fromEntries((await allRows("companies?select=name,industry")).map(c => [c.name, c.industry]));
+      const picks = picksByNiche(all, industryOf, { day: pickDay, now });
       if (picks.length) {
         await db("daily", { method: "POST", headers: { prefer: "return=minimal" }, body: JSON.stringify({ day: pickDay, picks, stats: dayStats(all, now) }) });
         report.daily_picks = picks.length;
