@@ -13,7 +13,7 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://sort3d.space/">
-<link rel="stylesheet" href="style.css?v=21"><script src="/theme.js?v=1"></script>
+<link rel="stylesheet" href="style.css?v=22"><script src="/theme.js?v=1"></script>
 <script>/* Sign-in links (invites, email confirmations, resets) that land here belong to the account page. */
 if (/access_token=|error_description=/.test(location.hash)) location.replace("app.html" + location.hash);</script>
 </head>
@@ -94,7 +94,7 @@ if (/access_token=|error_description=/.test(location.hash)) location.replace("ap
   </section>
 
   <section class="section" id="pricing" aria-labelledby="p-h">
-    <div class="sec-head"><p class="kicker">Pricing</p><h2 id="p-h">Simple pricing, free to start</h2><p>Start on the free plan and keep it as long as you like, or upgrade for every match.</p></div>
+    <div class="sec-head"><p class="kicker">Pricing</p><h2 id="p-h">Simple pricing, free to start</h2><p id="p-sub">Start on the free plan and keep it as long as you like, or upgrade for every match.</p></div>
     <div class="plans" id="plans">
       <div class="plan"><h3>Free</h3><div class="amt">$0</div><p class="pdesc">For a light, steady stream.</p><ul><li>Your top 3 matches every day</li><li>Email, website or both</li><li>Track every application</li></ul><a class="btn" href="start.html">Start free</a></div>
       <div class="plan main"><h3>Full</h3><div class="amt">$9 <small>a month</small></div><p class="pdesc">For an active search.</p><ul><li>Every match, every day</li><li>Search, filters and sorting across all matches</li><li>Cancel anytime</li></ul><a class="btn primary" href="start.html">Get started</a></div>
@@ -161,7 +161,8 @@ if (new URLSearchParams(location.search).get("deleted") === "1") { document.getE
   plans.push(`<div class="plan main"><h3>Full${trialText ? ` <span class="badge trial">${esc(trialText)}</span>` : ""}</h3><div class="amt">${price} <small>a month</small></div><p class="pdesc">For an active search.</p>
     <ul><li>Every match, every day</li><li>Search, filters and sorting across all matches</li>${s.trial_enabled && !s.trial_card_required ? "<li>No card needed for the trial</li>" : ""}<li>Cancel anytime</li></ul><a class="btn primary" href="start.html">${s.trial_enabled ? "Start your free trial" : "Get started"}</a></div>`);
   $("plans").innerHTML = plans.join("");
-  if (plans.length === 1) $("plans").style.maxWidth = "420px";
+  $("plans").classList.toggle("single", plans.length === 1);
+  if (!s.free_tier_enabled) { $("p-h").textContent = "One simple plan"; $("p-sub").textContent = `Every match, every day, for ${price} a month. Cancel anytime.`; }
 })();
 </script>
 <script src="dot.js?v=14"></script>
