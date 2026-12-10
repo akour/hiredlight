@@ -2,7 +2,7 @@
 const STATUSES = [["", "Track…"], ["saved", "Saved"], ["applied", "Applied"], ["interviewing", "Interviewing"], ["offer", "Offer"], ["hired", "Hired"], ["rejected", "Rejected"], ["not_relevant", "Not relevant"]];
 let user = null, settings = {}, profile = {}, tracking = {}, tab = "new";
 // tracked: when each tracked job was last moved and marked applied. notes: the person's private note per job.
-let tracked = {}, notes = {}, trackedJobs = {};
+let tracked = {}, notes = {}, trackedJobs = {}, feedback = {}; // feedback: job_url -> 1 (good match) or -1 (not a match)
 const APPLIED_UP = ["applied", "interviewing", "offer", "hired"];
 // Picks were just set (Get started, first sign-in, or an edit): find matches right away.
 let freshPicks = (() => { try { const v = sessionStorage.getItem("hl_fresh"); sessionStorage.removeItem("hl_fresh"); return v === "1"; } catch { return false; } })();
@@ -78,7 +78,7 @@ $("forgotForm").onsubmit = async e => {
 // Before anything is saved, placeholder rows hold the shape of the list instead of a blank page.
 const cacheKey = () => "sorted-cache:" + user.id;
 function readCache() { try { return JSON.parse(localStorage.getItem(cacheKey()) || "null"); } catch { return null; } }
-function writeCache() { try { localStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), settings, profile, tracking, tracked, notes, matches: lastMatches })); } catch {} }
+function writeCache() { try { localStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), settings, profile, tracking, tracked, notes, feedback, matches: lastMatches })); } catch {} }
 function clearCaches() { try { Object.keys(localStorage).filter(k => k.startsWith("sorted-cache:")).forEach(k => localStorage.removeItem(k)); } catch {} }
 let lastMatches = null;
 const fetchMatches = () => sb.from("matches").select("job_url,score,why,outside,created_at,jobs(title,company,location,mode,open,first_seen)")
@@ -95,22 +95,24 @@ async function loadAll() {
   const cached = !freshPicks && readCache();
   const matchesQ = !freshPicks && tab === "new" ? fetchMatches() : null;
   if (cached?.profile?.titles?.length) {
-    settings = cached.settings || {}; profile = cached.profile; tracking = cached.tracking || {}; tracked = cached.tracked || {}; notes = cached.notes || {};
+    settings = cached.settings || {}; profile = cached.profile; tracking = cached.tracking || {}; tracked = cached.tracked || {}; notes = cached.notes || {}; feedback = cached.feedback || {};
     fillPicks();
     if (tab === "new" && cached.matches) { lastMatches = cached.matches; setMatchRows(); drawList(); } else placeholders();
   } else placeholders();
-  const [s, prof, subQ, tr0, nq] = await Promise.all([
+  const [s, prof, subQ, tr0, nq, fbq] = await Promise.all([
     loadSettings(),
     sb.from("profiles").select("*").eq("user_id", user.id).single(),
     sb.from("subscriptions").select("*").eq("user_id", user.id).maybeSingle(),
     sb.from("tracking").select("job_url,status,updated_at,applied_at").eq("user_id", user.id),
-    sb.from("notes").select("job_url,body").eq("user_id", user.id)]);
+    sb.from("notes").select("job_url,body").eq("user_id", user.id),
+    sb.from("match_feedback").select("job_url,vote").eq("user_id", user.id)]);
   settings = s; profile = prof.data || {}; const sub = subQ.data;
   // Before the database change is in, the applied date isn't there yet: read the rest without it.
   const tr = tr0.error ? await sb.from("tracking").select("job_url,status,updated_at").eq("user_id", user.id) : tr0;
   tracking = Object.fromEntries((tr.data || []).map(t => [t.job_url, t.status]));
   tracked = Object.fromEntries((tr.data || []).map(t => [t.job_url, { updated_at: t.updated_at, applied_at: t.applied_at || (APPLIED_UP.includes(t.status) ? t.updated_at : null) }]));
   notes = nq.error ? {} : Object.fromEntries((nq.data || []).filter(n => n.body).map(n => [n.job_url, n.body]));
+  feedback = fbq.error ? {} : Object.fromEntries((fbq.data || []).map(f => [f.job_url, f.vote]));
   drawWeek(); loadTrackedJobs().then(drawNudge);
   await applyCarriedPicks();
   if (!(profile.titles || []).length && $("reset").hidden) { location.replace("start.html"); return; } // no picks yet: set them up first
@@ -316,7 +318,7 @@ function jobRow(r) {
       <div class="where"><strong>${esc(j.company)}</strong>${j.location ? `<span>${esc(j.location)}${mode}</span>` : ""}${found}</div>
       ${r.why ? `<div class="why" title="${esc(r.why)}">${esc(r.why.charAt(0).toUpperCase() + r.why.slice(1))}</div>` : ""}
       ${noteLine(r.job_url)}</div>
-    <div class="jact">${trackSelect(r.job_url, j.title)}${noteBtn(r.job_url, j.title)}</div>
+    <div class="jact">${voteBtns(r.job_url, j.title)}${trackSelect(r.job_url, j.title)}${noteBtn(r.job_url, j.title)}</div>
   </article>`;
 }
 function drawList(keepLimit) {
@@ -357,6 +359,27 @@ const groupHead = (g, n) => `<div class="grp g${g}" role="separator"><b>${GROUPS
 
 // ---------- Tracking menu and notes ----------
 const PENCIL = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/></svg>`;
+// Thumbs on each match. The vote is saved for the person (and for the team's review) and does not change the list or the score yet.
+const THUMB_UP = `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>`;
+const THUMB_DOWN = `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg>`;
+const voteBtns = (url, title) => `<span class="votes" role="group" aria-label="Rate this match">
+  <button type="button" class="vote${feedback[url] === 1 ? " on" : ""}" data-vote="1" data-url="${esc(url)}" aria-pressed="${feedback[url] === 1}" aria-label="Good match: ${esc(title)}" title="Good match">${THUMB_UP}</button>
+  <button type="button" class="vote${feedback[url] === -1 ? " on" : ""}" data-vote="-1" data-url="${esc(url)}" aria-pressed="${feedback[url] === -1}" aria-label="Not a match: ${esc(title)}" title="Not a match">${THUMB_DOWN}</button></span>`;
+// Saves a vote; pressing the same thumb again clears it. The page updates at once and goes back if the save fails.
+async function rateMatch(btn) {
+  const url = btn.dataset.url, vote = Number(btn.dataset.vote), prev = feedback[url];
+  if (prev === vote) delete feedback[url]; else feedback[url] = vote;
+  paintVotes(url);
+  const { error } = prev === vote
+    ? await sb.from("match_feedback").delete().eq("user_id", user.id).eq("job_url", url)
+    : await sb.from("match_feedback").upsert({ user_id: user.id, job_url: url, vote, created_at: new Date().toISOString() });
+  if (error) { if (prev === undefined) delete feedback[url]; else feedback[url] = prev; paintVotes(url); }
+  writeCache();
+}
+function paintVotes(url) {
+  document.querySelectorAll(`.vote[data-url="${CSS.escape(url)}"]`).forEach(b => { const on = feedback[url] === Number(b.dataset.vote); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+}
+$("list").addEventListener("click", e => { const b = e.target.closest("[data-vote]"); if (b) rateMatch(b); });
 function trackSelect(url, title) {
   return `<select class="track${tracking[url] ? " set" : ""}" data-url="${esc(url)}" aria-label="Track ${esc(title)}">${STATUSES.map(([v, l]) => `<option value="${v}" ${tracking[url] === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
 }

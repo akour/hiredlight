@@ -8,7 +8,8 @@ const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial
 // Anti-spam law (CAN-SPAM) needs a postal address in every email.
 export const POSTAL_ADDRESS = "Sorted, 21156 Sareeh, Irbid, Jordan";
 
-export function buildEmail({ profile, pending, cap = 10, siteUrl, unsubUrl, first = false, sendHour }) {
+// feedbackLink(jobUrl, vote) gives a signed one-click link for 1 (good match) or -1 (not a match).
+export function buildEmail({ profile, pending, cap = 10, siteUrl, unsubUrl, first = false, sendHour, feedbackLink }) {
   const site = String(siteUrl || "").replace(/\/$/, "");
   // No reason, no slot: a match the scorer can't explain in words is never shown in an email.
   pending = pending.filter(m => String(m.why ?? "").trim());
@@ -35,6 +36,7 @@ export function buildEmail({ profile, pending, cap = 10, siteUrl, unsubUrl, firs
           <a href="${esc(m.job_url)}" style="font:600 15px/1.35 ${FONT};color:#09090b;text-decoration:none">${esc(clip(j.title, 90))}</a>
           <div style="font:400 13px/1.5 ${FONT};color:#71717a;margin-top:2px"><span style="color:#3f3f46;font-weight:500">${esc(clip(j.company, 40))}</span>${j.location ? ` &nbsp;·&nbsp; ${esc(clip(j.location, 60))}` : ""}</div>
           <div style="font:400 13px/1.5 ${FONT};color:#52525b;margin-top:3px">${esc(cap1(clip(m.why, 140)))}</div>
+          ${feedbackLink ? `<div style="font:500 12px/1.5 ${FONT};margin-top:4px"><a href="${esc(feedbackLink(m.job_url, 1))}" style="color:#3f3f46">Good match</a> &nbsp;·&nbsp; <a href="${esc(feedbackLink(m.job_url, -1))}" style="color:#3f3f46">Not a match</a></div>` : ""}
         </td>
         <td style="vertical-align:top;text-align:right;padding-left:12px;white-space:nowrap">
           <span style="display:inline-block;font:600 12px/1 ${FONT};padding:5px 8px;border-radius:99px;background:${band[0]};color:${band[1]}">${m.score}%</span>
@@ -69,7 +71,8 @@ export function buildEmail({ profile, pending, cap = 10, siteUrl, unsubUrl, firs
 </table></td></tr></table></body></html>`;
 
   const text = [`${hello}${name ? `, ${name}` : ""}`, "", lead, picks ? `Your picks: ${picks} · ${where}` : "", "",
-    ...top.flatMap(m => [`${clip(m.jobs?.title, 90)} (${m.score}%)`, `${m.jobs?.company}${m.jobs?.location ? ` · ${m.jobs.location}` : ""}`, cap1(clip(m.why, 140)), m.job_url, ""]),
+    ...top.flatMap(m => [`${clip(m.jobs?.title, 90)} (${m.score}%)`, `${m.jobs?.company}${m.jobs?.location ? ` · ${m.jobs.location}` : ""}`, cap1(clip(m.why, 140)), m.job_url,
+      ...(feedbackLink ? [`Good match: ${feedbackLink(m.job_url, 1)}`, `Not a match: ${feedbackLink(m.job_url, -1)}`] : []), ""]),
     more > 0 ? `See all ${n} matches: ${site}/app.html` : `Open Sorted: ${site}/app.html`, "",
     `Change email time: ${site}/account.html#alerts`, `Unsubscribe: ${unsubUrl}`, "", POSTAL_ADDRESS].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 
