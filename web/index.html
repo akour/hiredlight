@@ -87,10 +87,27 @@ if (/access_token=|error_description=/.test(location.hash)) location.replace("ap
         <div class="mail" aria-label="Example of a morning email">
           <div class="mail-top"><span><b>Sorted</b> · hired@sort3d.space</span><span>Example</span></div>
           <div class="mail-head"><strong>14 new matches, Sara</strong>Checked against your picks this morning.</div>
-          <ul><li><span><b>Senior Product Designer</b><span class="muted">Fieldstone, Remote</span></span><em>96%</em></li><li><span><b>Growth Marketing Manager</b><span class="muted">Northwind Labs, Dubai</span></span><em>91%</em></li></ul>
+          <ul><li><span><b>Senior Product Designer</b><span class="muted">Fieldstone, Remote</span><span class="why">Matches "Product Designer" in the title, remote role, posted today.</span></span><em>96%</em></li><li><span><b>Growth Marketing Manager</b><span class="muted">Northwind Labs, Dubai</span><span class="why">Marketing role in the title, in Dubai, posted yesterday.</span></span><em>91%</em></li></ul>
           <div class="mail-more">+12 more today on Sorted</div>
         </div></li>
     </ol>
+  </section>
+
+  <section class="section" id="match" aria-labelledby="m-h">
+    <div class="sec-head"><p class="kicker">How matching works</p><h2 id="m-h">Every match says why it's there</h2><p>Here is what Sorted checks, what you see, and what it leaves out.</p></div>
+    <div class="match-grid">
+      <div><h3>What Sorted checks</h3><ul>
+        <li>The job title, against the titles you picked and close alternatives to them.</li>
+        <li>Seniority, and whether the job is in your place or remote and open to where you live.</li>
+        <li>How new the posting is.</li></ul></div>
+      <div><h3>What you see</h3><ul>
+        <li>A score from 0 to 99 on each job. Only jobs scoring 60 or more are shown.</li>
+        <li>One plain sentence saying why the job matched.</li>
+        <li>A thumbs up or down on every match. Your votes are saved to your account.</li></ul></div>
+      <div><h3>What it leaves out</h3><ul>
+        <li>Any email for a job that has no clear reason to match.</li>
+        <li>Emails you no longer want: one click on the unsubscribe link in any email pauses them.</li></ul></div>
+    </div>
   </section>
 
   <section class="section" id="pricing" aria-labelledby="p-h">
