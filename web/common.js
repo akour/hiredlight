@@ -118,3 +118,15 @@ async function billing(action, extra = {}) {
   const j = await r.json().catch(() => ({}));
   if (j.url) location.href = j.url; else throw new Error(j.error || "Billing is not set up yet.");
 }
+
+// Country for region-aware remote jobs (Fix 4). Options are the markets Sorted's jobs mostly come from;
+// "Not set" means remote jobs are not filtered by region.
+const COUNTRY_OPTIONS = ["US","CA","MX","BR","AR","GB","IE","DE","FR","NL","BE","ES","IT","PT","SE","NO","DK","FI","PL","AT","CH","CZ","RO","GR","UA","TR","JO","SA","AE","EG","LB","MA","DZ","TN","IQ","KW","QA","BH","OM","PS","IN","PK","BD","SG","MY","ID","PH","TH","VN","JP","KR","CN","HK","TW","AU","NZ","ZA","NG","KE","GH"];
+const countryName = code => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code); } catch { return code; } };
+// The browser's region, e.g. "en-JO" -> "JO". Null when the browser gives none or it isn't in the list.
+function guessCountry() { const m = /-([A-Za-z]{2})\b/.exec(navigator.language || ""); const c = m ? m[1].toUpperCase() : ""; return COUNTRY_OPTIONS.includes(c) ? c : null; }
+function fillCountries(sel, value) {
+  const sorted = [...COUNTRY_OPTIONS].sort((a, b) => countryName(a).localeCompare(countryName(b)));
+  sel.innerHTML = '<option value="">Not set</option>' + sorted.map(c => `<option value="${c}">${esc(countryName(c))}</option>`).join("");
+  sel.value = value || "";
+}

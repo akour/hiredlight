@@ -155,6 +155,8 @@ $("saveBtn").onclick = async () => {
   const p = clean(); if (!p) return show(0, -1);
   $("saveBtn").disabled = true;
   const { error } = await sb.from("profiles").update({ ...p, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", updated_at: new Date().toISOString() }).eq("user_id", user.id);
+  // Country from the browser's region, only when none is saved yet (never overwrites a choice on Account).
+  if (!error && guessCountry()) await sb.from("profiles").update({ country: guessCountry() }).eq("user_id", user.id).is("country", null);
   $("saveBtn").disabled = false;
   if (error) { $("saveMsg").textContent = error.message; $("saveMsg").classList.add("err"); return; }
   clearPicksFromSignup();

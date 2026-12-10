@@ -61,6 +61,7 @@ function draw() {
   $("email_hour").value = profile.email_hour ?? 8;
   $("emails_paused").checked = !!profile.emails_paused;
   $("tzNote").textContent = `In your time zone, ${(profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC").replace(/_/g, " ")}.`;
+  fillCountries($("country"), profile.country || guessCountry());
   const webOnly = $("alert_channel").value === "web";
   $("email_hour").disabled = webOnly; $("emails_paused").disabled = webOnly;
 
@@ -85,7 +86,7 @@ $("profileForm").onsubmit = async e => {
 $("alertsForm").onsubmit = async e => {
   e.preventDefault();
   const patch = { alert_channel: $("alert_channel").value, email_hour: Number($("email_hour").value), emails_paused: $("emails_paused").checked,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", updated_at: new Date().toISOString() };
+    country: $("country").value || null, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", updated_at: new Date().toISOString() };
   const { error } = await sb.from("profiles").update(patch).eq("user_id", user.id);
   note(formNote(e.target), error ? error.message : patch.alert_channel === "web" ? "Saved. Matches will show on the website only."
     : patch.emails_paused ? "Saved. Emails are paused." : `Saved. Emails arrive around ${String(patch.email_hour).padStart(2, "0")}:00.`, !!error);

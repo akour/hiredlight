@@ -156,3 +156,34 @@ test("reasons are one plain sentence a reader can follow", () => {
   const synonym = scoreJob(job("Applied Scientist"), { titles: ["machine learning engineer"] }, settings, now);
   assert.equal(synonym.why, 'Matches "machine learning engineer" in the title, via "applied scientist", posted 3 days ago.');
 });
+
+// Fix 4: region-aware remote. A remote job that names a region is only shown to people inside it.
+test("a remote job limited to another region is not shown", () => {
+  const s = { min_score: 60, freshness_days: 30 };
+  const picks = { titles: ["marketing"], remote_only: true, country: "JO" };
+  const at = loc => scoreJob(job("Marketing Manager", { location: loc, first_seen: "2026-12-08" }), picks, s, dec8Now);
+  assert.equal(at("Remote-NAMER"), null, "North America only");
+  assert.equal(at("Remote: United States"), null, "US only");
+  assert.equal(at("Remote limited to CT / MA / NY / PA"), null, "named US states");
+  assert.equal(at("Remote - Europe"), null, "Europe only");
+  assert.ok(at("Fully Remote"), "no region named");
+  assert.ok(at("Remote - Worldwide"), "worldwide");
+  assert.ok(at("Remote - EMEA"), "EMEA includes Jordan");
+});
+
+test("a US or Canadian user sees their own remote roles", () => {
+  const s = { min_score: 60, freshness_days: 30 };
+  const us = { titles: ["marketing"], remote_only: true, country: "US" };
+  const ca = { titles: ["marketing"], remote_only: true, country: "CA" };
+  const at = (picks, loc) => scoreJob(job("Marketing Manager", { location: loc, first_seen: "2026-12-08" }), picks, s, dec8Now);
+  assert.ok(at(us, "Remote-NAMER"));
+  assert.ok(at(us, "Remote limited to CT / MA / NY / PA"));
+  assert.equal(at(us, "Remote - EMEA"), null);
+  assert.ok(at(ca, "Remote-NAMER"));
+  assert.equal(at(ca, "Remote: United States"), null);
+});
+
+test("with no country set, nothing is filtered out by region", () => {
+  const s = { min_score: 60, freshness_days: 30 };
+  assert.ok(scoreJob(job("Marketing Manager", { location: "Remote-NAMER", first_seen: "2026-12-08" }), { titles: ["marketing"], remote_only: true }, s, dec8Now));
+});
