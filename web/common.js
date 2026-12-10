@@ -130,3 +130,35 @@ function fillCountries(sel, value) {
   sel.innerHTML = '<option value="">Not set</option>' + sorted.map(c => `<option value="${c}">${esc(countryName(c))}</option>`).join("");
   sel.value = value || "";
 }
+
+// Time zones for each country. The first one is the default: choosing a country sets it, so emails arrive at the
+// chosen email time there. Countries with more than one zone let the person pick the city (zone) they live in.
+const COUNTRY_ZONES = {
+  US: ["America/New_York","America/Chicago","America/Denver","America/Phoenix","America/Los_Angeles","America/Anchorage","Pacific/Honolulu"],
+  CA: ["America/Toronto","America/Winnipeg","America/Edmonton","America/Vancouver","America/Halifax","America/St_Johns"],
+  MX: ["America/Mexico_City","America/Cancun","America/Tijuana"],
+  BR: ["America/Sao_Paulo","America/Fortaleza","America/Recife","America/Manaus","America/Rio_Branco"],
+  AR: ["America/Argentina/Buenos_Aires"], GB: ["Europe/London"], IE: ["Europe/Dublin"], DE: ["Europe/Berlin"], FR: ["Europe/Paris"],
+  NL: ["Europe/Amsterdam"], BE: ["Europe/Brussels"], ES: ["Europe/Madrid","Atlantic/Canary"], IT: ["Europe/Rome"],
+  PT: ["Europe/Lisbon","Atlantic/Azores"], SE: ["Europe/Stockholm"], NO: ["Europe/Oslo"], DK: ["Europe/Copenhagen"],
+  FI: ["Europe/Helsinki"], PL: ["Europe/Warsaw"], AT: ["Europe/Vienna"], CH: ["Europe/Zurich"], CZ: ["Europe/Prague"],
+  RO: ["Europe/Bucharest"], GR: ["Europe/Athens"], UA: ["Europe/Kyiv"], TR: ["Europe/Istanbul"],
+  JO: ["Asia/Amman"], SA: ["Asia/Riyadh"], AE: ["Asia/Dubai"], EG: ["Africa/Cairo"], LB: ["Asia/Beirut"],
+  MA: ["Africa/Casablanca"], DZ: ["Africa/Algiers"], TN: ["Africa/Tunis"], IQ: ["Asia/Baghdad"], KW: ["Asia/Kuwait"],
+  QA: ["Asia/Qatar"], BH: ["Asia/Bahrain"], OM: ["Asia/Muscat"], PS: ["Asia/Hebron","Asia/Gaza"],
+  IN: ["Asia/Kolkata"], PK: ["Asia/Karachi"], BD: ["Asia/Dhaka"], SG: ["Asia/Singapore"], MY: ["Asia/Kuala_Lumpur"],
+  ID: ["Asia/Jakarta","Asia/Makassar","Asia/Jayapura"], PH: ["Asia/Manila"], TH: ["Asia/Bangkok"], VN: ["Asia/Ho_Chi_Minh"],
+  JP: ["Asia/Tokyo"], KR: ["Asia/Seoul"], CN: ["Asia/Shanghai","Asia/Urumqi"], HK: ["Asia/Hong_Kong"], TW: ["Asia/Taipei"],
+  AU: ["Australia/Sydney","Australia/Melbourne","Australia/Brisbane","Australia/Adelaide","Australia/Darwin","Australia/Perth"],
+  NZ: ["Pacific/Auckland"], ZA: ["Africa/Johannesburg"], NG: ["Africa/Lagos"], KE: ["Africa/Nairobi"], GH: ["Africa/Accra"],
+};
+const zoneLabel = z => z.split("/").pop().replace(/_/g, " ");
+const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+// Fills the time zone list for a country and selects `current`. A saved zone that isn't in the list stays visible.
+function fillZones(sel, country, current) {
+  const list = (COUNTRY_ZONES[country] || []).slice();
+  const pick = current && (list.includes(current) || !country) ? current : list[0] || current || browserZone();
+  if (pick && !list.includes(pick)) list.unshift(pick);
+  sel.innerHTML = list.map(z => `<option value="${esc(z)}">${esc(zoneLabel(z))}</option>`).join("");
+  sel.value = pick;
+}

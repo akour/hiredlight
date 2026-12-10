@@ -60,8 +60,9 @@ function draw() {
   $("alert_channel").value = profile.alert_channel || "both";
   $("email_hour").value = profile.email_hour ?? 8;
   $("emails_paused").checked = !!profile.emails_paused;
-  $("tzNote").textContent = `In your time zone, ${(profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC").replace(/_/g, " ")}.`;
   fillCountries($("country"), profile.country || guessCountry());
+  fillZones($("tz"), $("country").value, profile.timezone || browserZone());
+  updateZoneNote();
   const webOnly = $("alert_channel").value === "web";
   $("email_hour").disabled = webOnly; $("emails_paused").disabled = webOnly;
 
@@ -74,6 +75,13 @@ function draw() {
 }
 
 $("alert_channel").onchange = () => { const web = $("alert_channel").value === "web"; $("email_hour").disabled = web; $("emails_paused").disabled = web; };
+// Choosing a country sets its default time zone; the person can then pick a city within that country.
+function updateZoneNote() {
+  $("tzNote").textContent = `Emails arrive at ${String($("email_hour").value).padStart(2, "0")}:00 in ${zoneLabel($("tz").value)} time.`;
+}
+$("country").onchange = () => { fillZones($("tz"), $("country").value, null); updateZoneNote(); };
+$("tz").onchange = updateZoneNote;
+$("email_hour").addEventListener("change", updateZoneNote);
 
 $("profileForm").onsubmit = async e => {
   e.preventDefault();
@@ -86,10 +94,10 @@ $("profileForm").onsubmit = async e => {
 $("alertsForm").onsubmit = async e => {
   e.preventDefault();
   const patch = { alert_channel: $("alert_channel").value, email_hour: Number($("email_hour").value), emails_paused: $("emails_paused").checked,
-    country: $("country").value || null, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", updated_at: new Date().toISOString() };
+    country: $("country").value || null, timezone: $("tz").value || browserZone(), updated_at: new Date().toISOString() };
   const { error } = await sb.from("profiles").update(patch).eq("user_id", user.id);
   note(formNote(e.target), error ? error.message : patch.alert_channel === "web" ? "Saved. Matches will show on the website only."
-    : patch.emails_paused ? "Saved. Emails are paused." : `Saved. Emails arrive around ${String(patch.email_hour).padStart(2, "0")}:00.`, !!error);
+    : patch.emails_paused ? "Saved. Emails are paused." : `Saved. Emails arrive around ${String(patch.email_hour).padStart(2, "0")}:00 ${zoneLabel(patch.timezone)} time.`, !!error);
   if (!error) Object.assign(profile, patch);
 };
 
