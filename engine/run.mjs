@@ -120,6 +120,8 @@ let emailed = 0;
 const cap = Number(settings.email_job_cap ?? 10);
 // Unsubscribe links are signed with UNSUBSCRIBE_SECRET, or with the database service key when that is not set.
 const sign = id => createHmac("sha256", UNSUBSCRIBE_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY).update(id).digest("hex");
+// Feedback links sign user, job link and vote together (same secret as above); the feedback function checks the same string.
+const signFeedback = (id, jobUrl, vote) => createHmac("sha256", UNSUBSCRIBE_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY).update(`${id}|${jobUrl}|${vote}`).digest("hex");
 
 for (const p of profiles) {
   if (!RESEND_API_KEY || budget <= 0) break;
@@ -130,7 +132,9 @@ for (const p of profiles) {
   if (!pending.some(m => String(m.why ?? "").trim())) continue; // nothing we can explain: send nothing (Fix 2)
   const unsub = `${SITE_URL.replace(/\/$/, "")}/unsubscribe.html?u=${p.user_id}&t=${sign(p.user_id)}`;
   const first = !(await db(`matches?user_id=eq.${p.user_id}&emailed_at=not.is.null&select=job_url&limit=1`)).length;
-  const { subject, html, text } = buildEmail({ profile: p, pending, cap, siteUrl: SITE_URL, unsubUrl: unsub, first, sendHour: localHour(p.timezone) });
+  // One-click thumbs on each match: the feedback function checks this signature before it saves the vote.
+  const feedbackLink = (jobUrl, vote) => `${process.env.SUPABASE_URL}/functions/v1/feedback?u=${p.user_id}&j=${encodeURIComponent(jobUrl)}&v=${vote}&t=${signFeedback(p.user_id, jobUrl, vote)}`;
+  const { subject, html, text } = buildEmail({ profile: p, pending, cap, siteUrl: SITE_URL, unsubUrl: unsub, first, sendHour: localHour(p.timezone), feedbackLink });
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${RESEND_API_KEY}`, "content-type": "application/json" },

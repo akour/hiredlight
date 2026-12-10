@@ -3,7 +3,7 @@
 //   1. cancels a running Dodo subscription first, so nobody is billed after their account is gone
 //      (if that fails, nothing is deleted and the person is asked to try again);
 //   2. removes their resume file, if any;
-//   3. deletes the auth user, which cascades to profiles, subscriptions, matches, tracking and notes.
+//   3. deletes the auth user, which cascades to profiles, subscriptions, matches, tracking, notes and match feedback.
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const LIVE = (Deno.env.get("DODO_ENV") ?? "live") !== "test";
 const DODO_API = LIVE ? "https://live.dodopayments.com" : "https://test.dodopayments.com";

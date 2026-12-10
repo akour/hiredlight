@@ -2,7 +2,7 @@ name: Sorted setup
 
 # One click (Actions > Sorted setup > Run workflow) does the account plumbing:
 #  - applies new database changes in supabase/migrations
-#  - deploys the billing and unsubscribe functions and sets their secrets
+#  - deploys the billing, unsubscribe, account and feedback functions and sets their secrets
 #  - connects the Dodo Payments webhook (and stores its signing secret where only the function can read it)
 #  - optionally makes an email address admin
 # Needs repo secrets: SUPABASE_ACCESS_TOKEN (supabase.com/dashboard/account/tokens) and, for billing, DODO_API_KEY.
@@ -145,6 +145,7 @@ jobs:
         run: |
           supabase functions deploy billing --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
           supabase functions deploy unsubscribe --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
+          supabase functions deploy feedback --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
           supabase functions deploy account --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
           # "Match now" uses the engine's own matching rules, copied in so both stay identical.
           cp engine/matching.mjs supabase/functions/match/matching.mjs

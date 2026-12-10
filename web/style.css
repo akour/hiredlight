@@ -551,6 +551,10 @@ header nav ~ .theme-tg{margin-left:0}
 .tag.soft{background:var(--subtle);color:var(--mute);border:1px solid var(--line)}
 .jact{display:flex;gap:6px;align-items:center;justify-content:flex-end}
 .notebtn{font-size:13px;min-height:32px;padding:4px 10px;box-shadow:none;color:var(--mute);gap:6px}
+.votes{display:inline-flex;gap:2px}
+.vote{width:32px;min-height:32px;padding:0;display:grid;place-items:center;box-shadow:none;background:transparent;color:var(--mute);border:1px solid transparent}
+.vote:hover{color:var(--ink)}
+.vote.on{color:var(--lampInk);background:var(--lampSoft);border-color:color-mix(in srgb,var(--lamp) 45%,var(--line))}
 .notebtn:hover{color:var(--ink)}
 .notebtn.has{color:var(--ink2)}
 .jnote{margin:4px 0 0;font-size:13px;color:var(--ink2);background:var(--subtle);border-left:2px solid var(--lamp);padding:3px 8px;border-radius:0 6px 6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}

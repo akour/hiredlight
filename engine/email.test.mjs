@@ -34,3 +34,17 @@ test("without a send hour the greeting falls back to the chosen email time", () 
   const r = buildEmail({ ...args, profile: { ...profile, email_hour: 15 }, pending: [row("Startup Marketing", "Matches \"Marketing\" in the title.")] });
   assert.equal(r.text.split("\n")[0], "Good afternoon, Jordan");
 });
+
+test("each match gets a good-match and a not-a-match link when feedback links are given", () => {
+  const feedbackLink = (job, vote) => `https://x.supabase.co/functions/v1/feedback?v=${vote}&j=${encodeURIComponent(job)}`;
+  const { html, text } = buildEmail({ ...args, feedbackLink, pending: [row("Growth Lead", "Marketing role in the title, remote role.")] });
+  assert.ok(html.includes(`href="${feedbackLink("https://x/Growth Lead", 1).replace(/&/g, "&amp;")}"`), "good-match link in HTML");
+  assert.ok(html.includes("Not a match"), "not-a-match link in HTML");
+  assert.ok(text.includes("Good match: https://x.supabase.co/functions/v1/feedback?v=1"), "good-match link in text");
+});
+
+test("no feedback links when none are given (older callers)", () => {
+  const { html, text } = buildEmail({ ...args, pending: [row("Growth Lead", "Marketing role in the title, remote role.")] });
+  assert.ok(!html.includes("Good match"));
+  assert.ok(!text.includes("Not a match"));
+});

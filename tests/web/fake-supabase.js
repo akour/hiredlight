@@ -30,7 +30,7 @@ const DB = window.__DB = {
 };
 if (/[?&]resume=1/.test(location.search)) Object.assign(DB.profiles[0], { resume_path: "u1/resume.pdf", resume_name: "cv.pdf" });
 window.__writes = [];
-const pk = { tracking: ["user_id","job_url"], notes: ["user_id","job_url"], profiles: ["user_id"] };
+const pk = { tracking: ["user_id","job_url"], notes: ["user_id","job_url"], match_feedback: ["user_id","job_url"], profiles: ["user_id"] };
 function q(t) {
   const st = { t, op: "select", f: [], cols: "*" };
   const api = {
