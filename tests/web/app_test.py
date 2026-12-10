@@ -83,10 +83,13 @@ with sync_playwright() as pw:
     h.route(lambda url: not url.startswith(BASE) and "supabase.js" not in url, lambda r: r.abort())
     h.add_init_script("window.__signedOut = true")
     h.goto(BASE + "/index.html"); h.wait_for_timeout(800)
-    check("home: no free trial anywhere", not any(w in h.inner_text("body").lower() for w in ("trial", "try everything free")), [l for l in h.inner_text("body").splitlines() if "trial" in l.lower()])
-    for page in ("terms.html", "refunds.html"):
-        h.goto(BASE + "/" + page); h.wait_for_timeout(200)
-        check(f"{page}: no free trial", "trial" not in h.inner_text("body").lower())
+    home_text = h.inner_text("body").lower()
+    check("home: 3-day card trial shown", "3-day free trial" in home_text, [l for l in h.inner_text("body").splitlines() if "trial" in l.lower()])
+    check("home: no free trial without a card", "no card needed" not in home_text, [l for l in h.inner_text("body").splitlines() if "card" in l.lower()])
+    h.goto(BASE + "/terms.html"); h.wait_for_timeout(200)
+    check("terms.html: no trial wording", "trial" not in h.inner_text("body").lower())
+    h.goto(BASE + "/refunds.html"); h.wait_for_timeout(200)
+    check("refunds.html: trial costs nothing if cancelled", "won't be charged" in h.inner_text("body").lower())
     def today(query="", signed_out=False, size=(1280, 900), scheme="light"):
         ctx = b.new_context(viewport={"width": size[0], "height": size[1]}, color_scheme=scheme)
         ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)

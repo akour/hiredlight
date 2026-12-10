@@ -7,7 +7,8 @@ const J = [job(1,"Senior Product Manager, AI","Acme","Remote, Europe",0.2,"remot
   job(5,"Product Manager","Hooli","Dubai",12,"onsite"), job(6,"Principal PM, ML","Stark","Remote",20,"remote"), job(7,"Product Owner","Wayne","Paris",45,"hybrid"),
   job(8,"Group Product Manager","Soylent","Amsterdam",2,"hybrid"), job(9,"Staff PM","Tyrell","Remote",9,"remote")];
 const DB = window.__DB = {
-  settings: [{ key: "free_tier_enabled", value: false }, { key: "free_tier_daily_matches", value: 5 }],
+  settings: [{ key: "free_tier_enabled", value: false }, { key: "free_tier_daily_matches", value: 5 },
+    { key: "trial_enabled", value: true }, { key: "trial_days", value: 3 }, { key: "trial_card_required", value: true }, { key: "price_monthly_usd", value: 9 }],
   profiles: [{ user_id: U, titles: ["product manager"], locations: ["London"], remote_only: true, seniority: "senior", alert_channel: "both" }],
   subscriptions: [{ user_id: U, status: "active" }],
   jobs: J,

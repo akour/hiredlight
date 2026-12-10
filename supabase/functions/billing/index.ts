@@ -82,12 +82,19 @@ Deno.serve(async req => {
       const s = event.data ?? {};
       const status = STATUS[s.status];
       if (!status) return json({ received: true }); // pending: nothing to record yet
+      // Dodo has no trial status: a trial reports "active". While the trial runs, record it as on_trial with its
+      // end date (the first charge), so the Account page says when the trial ends and what comes next.
+      const trialDays = Number(s.trial_period_days ?? 0);
+      const trialEnd = trialDays > 0 && s.created_at ? new Date(new Date(s.created_at).getTime() + trialDays * 864e5) : null;
+      const onTrial = status === "active" && trialEnd !== null && trialEnd > new Date();
       let userId = s.metadata?.user_id ? String(s.metadata.user_id) : "";
       if (!userId) userId = (await db(`subscriptions?provider_subscription_id=eq.${encodeURIComponent(s.subscription_id)}&select=user_id`))?.[0]?.user_id ?? "";
       if (!userId) return json({ error: "unlinked subscription" }, 422);
       await db("subscriptions?on_conflict=user_id", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify({
-        user_id: userId, provider_customer_id: s.customer?.customer_id ?? null, provider_subscription_id: s.subscription_id, status,
-        current_period_end: s.next_billing_date ?? null, trial_ends_at: null, test_mode: !LIVE, updated_at: new Date().toISOString() }) });
+        user_id: userId, provider_customer_id: s.customer?.customer_id ?? null, provider_subscription_id: s.subscription_id,
+        status: onTrial ? "on_trial" : status,
+        current_period_end: s.next_billing_date ?? null, trial_ends_at: onTrial ? (s.next_billing_date ?? trialEnd!.toISOString()) : null,
+        test_mode: !LIVE, updated_at: new Date().toISOString() }) });
       return json({ received: true });
     }
 
