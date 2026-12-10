@@ -73,3 +73,78 @@ test("entitlement follows admin settings", () => {
   assert.equal(entitlement({ created_at: "2026-11-01T00:00:00Z" }, null, { ...s, free_tier_enabled: false }, now).level, "none");
   assert.equal(entitlement(profile, { status: "active" }, { ...s, trial_enabled: false }, now).level, "full");
 });
+
+// Fix 1 and Fix 3 (Sudo's matching spec). Picks are rebuilt from the Dec 8 email's "picks:" line;
+// the live profile rows were not readable from here, so these fixtures are an approximation.
+const dec8 = { titles: ["Marketing", "ASO", "Mobile Games", "AI Marketing", "GEO", "AEO"], remote_only: true };
+const dec8Settings = { min_score: 60, freshness_days: 30, synonyms: "" };
+const dec8Now = new Date("2026-12-08T12:00:00Z");
+const dec8Job = (title, location) => ({ title, company: "Test Co", location, first_seen: "2026-12-08", content: "" });
+
+test("Dec 8 regression: Databricks (Geo) and QA Automation drop out, marketing roles stay", () => {
+  assert.equal(scoreJob(dec8Job("Solutions Architect - Digital Native Business (Geo)", "Remote limited to CT / MA / NY / PA"), dec8, dec8Settings, dec8Now), null);
+  assert.equal(scoreJob(dec8Job("QA Automation Engineer, Mobile Games (Freelance)", "Fully Remote"), dec8, dec8Settings, dec8Now), null);
+  assert.ok(scoreJob(dec8Job("Director, Americas Field Marketing", "Remote-NAMER"), dec8, dec8Settings, dec8Now));
+  assert.ok(scoreJob(dec8Job("Startup Marketing", "Remote: United States"), dec8, dec8Settings, dec8Now));
+  assert.ok(scoreJob(dec8Job("Saudi Creative Strategist", "Abu Dhabi, Dubai, Remote"), dec8, dec8Settings, dec8Now));
+});
+
+test("Dec 8 regression: the scores are not all the same", () => {
+  const jobs = [
+    dec8Job("Director, Americas Field Marketing", "Remote-NAMER"),
+    dec8Job("Startup Marketing", "Remote: United States"),
+    dec8Job("Saudi Creative Strategist", "Abu Dhabi, Dubai, Remote"),
+    dec8Job("Solutions Architect - Digital Native Business (Geo)", "Remote"),
+    dec8Job("QA Automation Engineer, Mobile Games (Freelance)", "Fully Remote")
+  ];
+  const scores = jobs.map(j => scoreJob(j, dec8, dec8Settings, dec8Now)).filter(Boolean).map(r => r.score);
+  assert.equal(scores.length, 3, "only the three marketing roles survive");
+  assert.ok(new Set(scores).size >= 2, `scores should differ, got ${scores}`);
+  assert.ok(Math.max(...scores) - Math.min(...scores) >= 15, `scores should spread, got ${scores}`);
+});
+
+test("scores use the whole range and are whole numbers", () => {
+  const picks = { titles: ["marketing manager"], remote_only: false, seniority: "senior", locations: ["London"], include_words: ["aso"] };
+  const strong = scoreJob(job("Senior Marketing Manager", { location: "London", content: "ASO experience" }), picks, { min_score: 60, freshness_days: 30 }, now);
+  const weak = scoreJob(job("Marketing Manager", { location: "London", first_seen: "2026-11-25" }), picks, { min_score: 60, freshness_days: 90 }, now);
+  assert.ok(strong.score > weak.score + 10, `strong ${strong.score} vs weak ${weak.score}`);
+  assert.ok(Number.isInteger(strong.score) && strong.score <= 99 && weak.score >= 60);
+});
+
+test("a partial title match alone falls below the 60 cutoff", () => {
+  assert.equal(scoreJob(job("Machine Learning Scientist", { location: "London", first_seen: "2026-11-25" }),
+    { titles: ["machine learning engineer"] }, { min_score: 60, freshness_days: 90 }, now), null);
+});
+
+test("acronyms need marketing context", () => {
+  const geo = { titles: ["GEO"] };
+  const s = { min_score: 60, freshness_days: 30 };
+  assert.equal(scoreJob(job("Solutions Architect (Geo)"), geo, s, now), null, "a (Geo) region label is not the skill");
+  assert.equal(scoreJob(job("Engineer, Geo Platform"), geo, s, now), null, "no marketing word, no match");
+  assert.ok(scoreJob(job("Generative Engine Optimization Lead"), geo, s, now), "spelled-out phrase counts");
+  assert.ok(scoreJob(job("GEO Strategist"), geo, s, now), "acronym plus marketing word counts");
+  assert.equal(scoreJob(job("AI Engineer"), { titles: ["AI"] }, s, now), null, "AI alone does not match engineering");
+  assert.ok(scoreJob(job("AI Marketing Lead"), { titles: ["AI"] }, s, now));
+});
+
+test("industry picks boost a marketing job but never qualify one alone", () => {
+  const s = { min_score: 60, freshness_days: 30 };
+  assert.equal(scoreJob(job("QA Automation Engineer, Mobile Games"), { titles: ["Mobile Games"] }, s, now), null);
+  const plain = scoreJob(job("Growth Marketing Manager"), { titles: ["Marketing", "Mobile Games"] }, s, now);
+  const games = scoreJob(job("Growth Marketing Manager, Mobile Games"), { titles: ["Marketing", "Mobile Games"] }, s, now);
+  assert.ok(games.score > plain.score);
+  assert.match(games.why, /Mobile Games industry/);
+});
+
+test("for marketing picks, engineering titles are dropped unless the title is marketing too", () => {
+  const s = { min_score: 60, freshness_days: 30 };
+  assert.ok(scoreJob(job("Data Scientist, Marketing Analytics"), { titles: ["marketing"] }, s, now), "a marketing word keeps it");
+  assert.equal(scoreJob(job("Data Scientist"), { titles: ["marketing"] }, s, now), null);
+  assert.ok(scoreJob(job("Marketing Engineer"), { titles: ["marketing"] }, s, now));
+  assert.ok(scoreJob(job("Software Engineer"), { titles: ["software engineer"] }, s, now), "engineering picks keep engineering titles");
+});
+
+test("region labels in brackets do not count as the pick", () => {
+  assert.equal(scoreJob(job("Account Executive (EMEA)"), { titles: ["EMEA"] }, { min_score: 60, freshness_days: 30 }, now), null);
+  assert.ok(scoreJob(job("Marketing Analyst (EMEA)"), { titles: ["marketing analyst"] }, { min_score: 60, freshness_days: 30 }, now));
+});
