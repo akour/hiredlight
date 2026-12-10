@@ -95,6 +95,8 @@ with sync_playwright() as pw:
     home_text = h.inner_text("body").lower()
     check("home: 3-day card trial shown", "3-day free trial" in home_text, [l for l in h.inner_text("body").splitlines() if "trial" in l.lower()])
     check("home: no free trial without a card", "no card needed" not in home_text, [l for l in h.inner_text("body").splitlines() if "card" in l.lower()])
+    check("home: how matching works section", "every match says why it's there" in home_text, "section missing")
+    check("home: sample email shows a reason line", 'matches "product designer" in the title' in home_text, "reason line missing")
     h.goto(BASE + "/terms.html"); h.wait_for_timeout(200)
     check("terms.html: no trial wording", "trial" not in h.inner_text("body").lower())
     h.goto(BASE + "/refunds.html"); h.wait_for_timeout(200)

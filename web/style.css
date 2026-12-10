@@ -158,6 +158,12 @@ button:hover,.btn:hover{background:var(--hover)}
 .mail li:first-child{border-top:0}
 .mail li b{display:block;font-weight:600}
 .mail li .muted{font-size:12px}
+.mail li .why{display:block;font-size:12px;color:var(--mute);line-height:1.4;margin-top:2px}
+.match-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:8px}
+.match-grid h3{font-size:16px;margin:0 0 10px;letter-spacing:-.01em}
+.match-grid ul{margin:0;padding:0 0 0 18px;color:var(--mute);font-size:15px;line-height:1.55}
+.match-grid li+li{margin-top:8px}
+@media (max-width:820px){.match-grid{grid-template-columns:1fr;gap:22px}}
 .mail li em{font-style:normal;font-weight:600;color:var(--lampInk);white-space:nowrap}
 .mail-more{margin:4px 10px 10px;padding:8px 10px;border-radius:8px;background:var(--lampSoft);font-size:12px}
 
