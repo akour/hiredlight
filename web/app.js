@@ -236,7 +236,7 @@ function placesOf(loc) {
 }
 function enrich(r) {
   const j = r.jobs || {};
-  const pick = (/title matches "([^"]+)"/.exec(r.why || "") || [])[1];
+  const pick = (/(?:[Pp]artly matches|[Tt]itle matches|Matches) "([^"]+)"/.exec(r.why || "") || [])[1];
   return { ...r, f: {
     company: j.company || "Unknown", mode: MODE_LABEL[j.mode] || "Not stated", level: levelOf(j.title), pick: pick ? pick.charAt(0).toUpperCase() + pick.slice(1) : "Other",
     place: placesOf(j.location), status: STATUS_LABEL[tracking[r.job_url] || ""] || "Not tracked yet",

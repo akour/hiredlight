@@ -8,15 +8,18 @@ const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial
 // Anti-spam law (CAN-SPAM) needs a postal address in every email.
 export const POSTAL_ADDRESS = "Sorted, 21156 Sareeh, Irbid, Jordan";
 
-export function buildEmail({ profile, pending, cap = 10, siteUrl, unsubUrl, first = false }) {
+export function buildEmail({ profile, pending, cap = 10, siteUrl, unsubUrl, first = false, sendHour }) {
   const site = String(siteUrl || "").replace(/\/$/, "");
+  // No reason, no slot: a match the scorer can't explain in words is never shown in an email.
+  pending = pending.filter(m => String(m.why ?? "").trim());
   const n = pending.length, top = pending.slice(0, cap), more = n - top.length;
   const name = String(profile?.name || "").trim().split(/\s+/)[0];
   const picks = (profile?.titles || []).map(cap1).join(", ");
   const where = profile?.remote_only ? "Remote" : (profile?.locations || []).length ? profile.locations.join(", ") : "Anywhere";
   const jobs = n === 1 ? "job" : "jobs";
-  const h = Number(profile?.email_hour ?? 8);
-  const hello = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  // The greeting follows the real local send time (Fix 5); email_hour is only a fallback.
+  const h = Number(sendHour ?? profile?.email_hour ?? 8);
+  const hello = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 
   const subject = first ? `Your first Sorted matches: ${n} ${jobs}` : `${n} new ${jobs} for you today`;
   const lead = first ? `Your first ${n} matching ${jobs} are in.${more > 0 ? ` Here are the best ${top.length}.` : ""}`
@@ -31,7 +34,7 @@ export function buildEmail({ profile, pending, cap = 10, siteUrl, unsubUrl, firs
         <td style="vertical-align:top">
           <a href="${esc(m.job_url)}" style="font:600 15px/1.35 ${FONT};color:#09090b;text-decoration:none">${esc(clip(j.title, 90))}</a>
           <div style="font:400 13px/1.5 ${FONT};color:#71717a;margin-top:2px"><span style="color:#3f3f46;font-weight:500">${esc(clip(j.company, 40))}</span>${j.location ? ` &nbsp;·&nbsp; ${esc(clip(j.location, 60))}` : ""}</div>
-          ${m.why ? `<div style="font:400 12px/1.5 ${FONT};color:#a1a1aa;margin-top:2px">${esc(cap1(clip(m.why, 110)))}</div>` : ""}
+          <div style="font:400 13px/1.5 ${FONT};color:#52525b;margin-top:3px">${esc(cap1(clip(m.why, 140)))}</div>
         </td>
         <td style="vertical-align:top;text-align:right;padding-left:12px;white-space:nowrap">
           <span style="display:inline-block;font:600 12px/1 ${FONT};padding:5px 8px;border-radius:99px;background:${band[0]};color:${band[1]}">${m.score}%</span>
@@ -66,7 +69,7 @@ export function buildEmail({ profile, pending, cap = 10, siteUrl, unsubUrl, firs
 </table></td></tr></table></body></html>`;
 
   const text = [`${hello}${name ? `, ${name}` : ""}`, "", lead, picks ? `Your picks: ${picks} · ${where}` : "", "",
-    ...top.flatMap(m => [`${clip(m.jobs?.title, 90)} (${m.score}%)`, `${m.jobs?.company}${m.jobs?.location ? ` · ${m.jobs.location}` : ""}`, m.job_url, ""]),
+    ...top.flatMap(m => [`${clip(m.jobs?.title, 90)} (${m.score}%)`, `${m.jobs?.company}${m.jobs?.location ? ` · ${m.jobs.location}` : ""}`, cap1(clip(m.why, 140)), m.job_url, ""]),
     more > 0 ? `See all ${n} matches: ${site}/app.html` : `Open Sorted: ${site}/app.html`, "",
     `Change email time: ${site}/account.html#alerts`, `Unsubscribe: ${unsubUrl}`, "", POSTAL_ADDRESS].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 

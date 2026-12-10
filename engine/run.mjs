@@ -127,9 +127,10 @@ for (const p of profiles) {
   if (localHour(p.timezone) < Number(p.email_hour ?? 8) || emailedTodayLocal(p)) continue;
   const pending = await db(`matches?user_id=eq.${p.user_id}&emailed_at=is.null&select=job_url,score,why,outside,jobs(title,company,location)&order=outside.asc,score.desc`);
   if (!pending.length) continue; // nothing new today: send nothing
+  if (!pending.some(m => String(m.why ?? "").trim())) continue; // nothing we can explain: send nothing (Fix 2)
   const unsub = `${SITE_URL.replace(/\/$/, "")}/unsubscribe.html?u=${p.user_id}&t=${sign(p.user_id)}`;
   const first = !(await db(`matches?user_id=eq.${p.user_id}&emailed_at=not.is.null&select=job_url&limit=1`)).length;
-  const { subject, html, text } = buildEmail({ profile: p, pending, cap, siteUrl: SITE_URL, unsubUrl: unsub, first });
+  const { subject, html, text } = buildEmail({ profile: p, pending, cap, siteUrl: SITE_URL, unsubUrl: unsub, first, sendHour: localHour(p.timezone) });
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${RESEND_API_KEY}`, "content-type": "application/json" },
