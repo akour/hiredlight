@@ -33,7 +33,8 @@ function planStatus(profile, sub, s) {
   if (sub?.status === "past_due") return { key: "full", badge: "Payment due", text: "Your last payment didn't go through. Update your card to keep full access." };
   if (sub?.status === "on_trial" && sub.trial_ends_at) {
     const left = Math.max(0, Math.ceil((new Date(sub.trial_ends_at) - now) / day));
-    return { key: "trial", badge: `Trial, ${left} day${left === 1 ? "" : "s"} left`, text: `You're on a free trial until ${new Date(sub.trial_ends_at).toLocaleDateString()}: every match, every day.` };
+    const price = Number(s.price_monthly_usd ?? 9);
+    return { key: "trial", badge: `Trial, ${left} day${left === 1 ? "" : "s"} left`, text: `You're on a free trial until ${new Date(sub.trial_ends_at).toLocaleDateString()}: every match, every day. Then the full plan starts at $${price} a month, unless you cancel first.` };
   }
   if (s.trial_enabled && !s.trial_card_required && trialEnds > now) {
     const left = Math.max(1, Math.ceil((trialEnds - now) / day));
