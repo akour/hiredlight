@@ -148,3 +148,11 @@ test("region labels in brackets do not count as the pick", () => {
   assert.equal(scoreJob(job("Account Executive (EMEA)"), { titles: ["EMEA"] }, { min_score: 60, freshness_days: 30 }, now), null);
   assert.ok(scoreJob(job("Marketing Analyst (EMEA)"), { titles: ["marketing analyst"] }, { min_score: 60, freshness_days: 30 }, now));
 });
+
+test("reasons are one plain sentence a reader can follow", () => {
+  const r = scoreJob({ title: "Startup Marketing", company: "Acme", location: "Remote", first_seen: "2026-12-08", content: "" },
+    { titles: ["Marketing"], remote_only: true }, { min_score: 60, freshness_days: 30 }, dec8Now);
+  assert.equal(r.why, 'Matches "Marketing" in the title, remote role, posted today.');
+  const synonym = scoreJob(job("Applied Scientist"), { titles: ["machine learning engineer"] }, settings, now);
+  assert.equal(synonym.why, 'Matches "machine learning engineer" in the title, via "applied scientist", posted 3 days ago.');
+});

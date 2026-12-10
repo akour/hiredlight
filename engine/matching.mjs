@@ -93,15 +93,15 @@ function titleStrength(title, pick, synonyms) {
     if (!phrase && !hasTerm(title, p)) return null;
     const uppercase = new RegExp(`(^|[^A-Za-z])${p.toUpperCase()}($|[^A-Za-z])`).test(title);
     const context = phrase || (uppercase && MARKETING_ACRONYMS.includes(p)) || MARKETING_WORDS.some(w => w !== p && hasTerm(title, w));
-    return context ? { points: 66, how: `title matches "${pick}"` } : null;
+    return context ? { points: 66, how: `Matches "${pick}" in the title` } : null;
   }
-  if (hasTerm(title, p)) return { points: 70, how: `title matches "${pick}"` };
+  if (hasTerm(title, p)) return { points: 70, how: `Matches "${pick}" in the title` };
   const alt = (synonyms[p] || []).find(word => hasTerm(title, word));
-  if (alt) return { points: 62, how: `title matches "${pick}" (via "${alt}")` };
+  if (alt) return { points: 62, how: `Matches "${pick}" in the title, via "${alt}"` };
   const words = p.split(" ");
   if (words.length >= 2) {
     const hits = words.filter(word => hasTerm(title, word)).length;
-    if (hits >= 2 && hits >= Math.ceil(words.length * 0.6)) return { points: 40, how: `title partly matches "${pick}"` };
+    if (hits >= 2 && hits >= Math.ceil(words.length * 0.6)) return { points: 40, how: `Partly matches "${pick}" in the title` };
   }
   return null;
 }
@@ -133,13 +133,15 @@ export function scoreJob(job, picks, settings, now = new Date()) {
   let best = null;
   const consider = hit => { if (hit && (!best || hit.points > best.points)) best = hit; };
   for (const pick of titles) if (!isIndustry(pick)) consider(titleStrength(title, pick, synonyms));
-  if (marketingPicks && MARKETING_ROLE_FAMILY.some(ph => hasTerm(title, ph))) consider({ points: 50, how: "marketing role in title" });
+  if (marketingPicks && MARKETING_ROLE_FAMILY.some(ph => hasTerm(title, ph))) consider({ points: 50, how: "Marketing role in the title" });
   if (!best) return null;
 
   let score = best.points;
   const why = [best.how];
   const industry = titles.find(p => isIndustry(p) && hasTerm(title, p));
   if (industry) { score += 8; why.push(`${industry} industry`); }
+  // Everything in `why` joins into one plain sentence for the email and the list, e.g.
+  // Matches "Marketing" in the title, remote role, posted today.
 
   if (picks.seniority) {
     if ((SENIORITY[picks.seniority] || []).some(w => hasTerm(job.title, w))) { score += 10; why.push(`${picks.seniority} level`); }
@@ -152,17 +154,22 @@ export function scoreJob(job, picks, settings, now = new Date()) {
   if (locations.length) {
     const place = locations.find(l => hasTerm(job.location, l));
     if (place) { score += 10; why.push(`in ${place}`); }
-    else if (picks.remote_only && mode === "remote") { score += 10; why.push("remote"); }
+    else if (picks.remote_only && mode === "remote") { score += 10; why.push("remote role"); }
     else { score -= 10; outside = true; why.push("outside your places"); }
-  } else if (mode === "remote") { score += 6; why.push("remote"); }
+  } else if (mode === "remote") { score += 6; why.push("remote role"); }
 
   const mentioned = (picks.include_words || []).filter(w => hasTerm(`${title} ${job.content || ""}`, w));
   if (mentioned.length) { score += Math.min(15, 5 * mentioned.length); why.push(`mentions ${mentioned.join(", ")}`); }
-  if (job.first_seen && ageInDays(job.first_seen, now) <= 3) { score += 5; why.push("new"); }
+  if (job.first_seen && ageInDays(job.first_seen, now) <= 3) {
+    score += 5;
+    const age = ageInDays(job.first_seen, now);
+    why.push(age === 0 ? "posted today" : age === 1 ? "posted yesterday" : `posted ${age} days ago`);
+  }
 
   score = Math.max(0, Math.min(99, Math.round(score)));
   if (score < Number(settings.min_score ?? 60)) return null;
-  return { score, why: why.join("; "), mode, outside };
+  const sentence = why.join(", ");
+  return { score, why: sentence.charAt(0).toUpperCase() + sentence.slice(1) + ".", mode, outside };
 }
 
 /** Who gets what: paid, app trial, free tier or nothing. */
