@@ -67,6 +67,7 @@ with sync_playwright() as pw:
     check("account: no resume upload offered", a.is_hidden("#resumeSec") and a.locator("input[type=file]").count() == 0)
     a = account(True)
     check("account: existing resume can still be opened and removed", a.is_visible("#resumeSec") and a.is_visible("#resumeRemove") and "cv.pdf" in a.inner_text("#resumeName"))
+    check("account: country picker lists countries and includes Jordan", a.locator("#country option").count() > 40 and a.locator("#country option[value=JO]").count() == 1)
     sent = []
     d = account(False, (502, '{"error":"We couldn\'t cancel your subscription, so nothing was deleted. Please try again in a minute."}'))
     d.click("#deleteStart"); d.fill("#deleteConfirm", "delete")

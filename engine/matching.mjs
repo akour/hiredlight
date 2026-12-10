@@ -49,6 +49,53 @@ export function dedupeKey(job) {
   return `${normalize(job.title)}|${normalize(job.company)}|${normalize(job.location)}`;
 }
 
+// Region-aware remote (Fix 4). A remote job that names a region ("Remote-NAMER", "Remote: United States",
+// "Remote limited to CT / MA / NY / PA", "Remote - EMEA") is only shown to people in that region.
+// "Remote", "Fully remote" and "Worldwide" are open to everyone. Unknown country: nothing is filtered.
+const WORLDWIDE = /\b(worldwide|world wide|global|anywhere|international|any location|any country)\b/i;
+const REGION_TOKENS = {
+  us: /\b(us|usa|u s|united states)\b/i,
+  namer: /\bnamer\b|north america/i,
+  americas: /\bamericas?\b/i,
+  canada: /\bcanada\b/i,
+  latam: /\blatam\b|latin america|south america/i,
+  emea: /\bemea\b/i,
+  mena: /\bmena\b|middle east|north africa/i,
+  europe: /\beurope\b|\beu\b|european union/i,
+  uk: /\buk\b|united kingdom|great britain/i,
+  apac: /\bapac\b|asia|pacific|\banz\b|australia/i
+};
+const US_STATE_CODES = new Set(["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "DC"]);
+// Which region tags a person in each country is inside.
+const COUNTRY_REGIONS = {
+  US: ["us", "namer", "americas"], CA: ["canada", "namer", "americas"], MX: ["namer", "americas", "latam"],
+  BR: ["latam", "americas"], AR: ["latam", "americas"],
+  GB: ["uk", "europe", "emea"], IE: ["europe", "uk", "emea"],
+  DE: ["europe", "emea"], FR: ["europe", "emea"], NL: ["europe", "emea"], BE: ["europe", "emea"], ES: ["europe", "emea"],
+  IT: ["europe", "emea"], PT: ["europe", "emea"], SE: ["europe", "emea"], NO: ["europe", "emea"], DK: ["europe", "emea"],
+  FI: ["europe", "emea"], PL: ["europe", "emea"], AT: ["europe", "emea"], CH: ["europe", "emea"], CZ: ["europe", "emea"],
+  RO: ["europe", "emea"], GR: ["europe", "emea"], UA: ["europe", "emea"], TR: ["europe", "emea", "mena"],
+  JO: ["emea", "mena"], SA: ["emea", "mena"], AE: ["emea", "mena"], EG: ["emea", "mena"], LB: ["emea", "mena"],
+  MA: ["emea", "mena"], DZ: ["emea", "mena"], TN: ["emea", "mena"], IQ: ["emea", "mena"], KW: ["emea", "mena"],
+  QA: ["emea", "mena"], BH: ["emea", "mena"], OM: ["emea", "mena"], PS: ["emea", "mena"],
+  ZA: ["emea"], NG: ["emea"], KE: ["emea"], GH: ["emea"],
+  IN: ["apac"], PK: ["apac"], BD: ["apac"], LK: ["apac"], NP: ["apac"],
+  SG: ["apac"], MY: ["apac"], ID: ["apac"], PH: ["apac"], TH: ["apac"], VN: ["apac"],
+  JP: ["apac"], KR: ["apac"], CN: ["apac"], HK: ["apac"], TW: ["apac"], AU: ["apac"], NZ: ["apac"]
+};
+
+/** Can someone in `country` apply to this remote job, given the region the posting names? */
+export function remoteOpenTo(location, country) {
+  if (!country) return true;
+  const loc = String(location ?? "");
+  if (WORLDWIDE.test(loc)) return true;
+  const tokens = Object.keys(REGION_TOKENS).filter(key => REGION_TOKENS[key].test(loc));
+  if (/\b(limited to|only)\b/i.test(loc) && loc.split(/[^A-Za-z]+/).some(w => US_STATE_CODES.has(w))) tokens.push("us");
+  if (!tokens.length) return true; // a remote job that names no region is open
+  const ours = COUNTRY_REGIONS[String(country).toUpperCase()] || [];
+  return tokens.some(t => ours.includes(t));
+}
+
 export function ageInDays(firstSeen, now = new Date()) {
   return Math.floor((now - new Date(firstSeen)) / 86400000);
 }
@@ -120,6 +167,8 @@ export function scoreJob(job, picks, settings, now = new Date()) {
   if ((picks.exclude_words || []).some(w => hasTerm(job.title, w) || hasTerm(job.company, w))) return null;
   const mode = job.mode || detectMode(job);
   if (picks.remote_only && mode !== "remote") return null;
+  // Fix 4: a remote job limited to other regions (say, US-only for someone in Jordan) is not a match.
+  if (mode === "remote" && !remoteOpenTo(job.location, picks.country)) return null;
   if (job.first_seen && ageInDays(job.first_seen, now) > Number(settings.freshness_days ?? 30)) return null;
 
   const synonyms = typeof settings.synonyms === "string" ? parseSynonyms(settings.synonyms) : (settings.synonyms || {});
