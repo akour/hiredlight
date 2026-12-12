@@ -24,6 +24,12 @@ Sorted is not a job board and does not repost listings: every job links to the r
 - [Home](https://sort3d.space/): What Sorted does, how matching works, pricing and FAQ.
 - [Get started](https://sort3d.space/start.html): Pick the jobs you want and create an account.
 - [Picks of the day](https://sort3d.space/today.html): Three fresh openings in each niche, picked every morning from employers' own career sites.
+- [Jobs by role](https://sort3d.space/jobs/): Open jobs by role, updated every morning, each linking to the employer's own posting.
+- [ASO jobs](https://sort3d.space/jobs/aso): Open jobs with ASO or App Store Optimization in the title.
+- [Mobile marketing jobs](https://sort3d.space/jobs/mobile-marketing): Marketing, growth and user acquisition jobs at mobile game studios and app companies.
+- [AI product manager jobs](https://sort3d.space/jobs/ai-product-manager): Product manager jobs at AI companies or with AI in the title.
+- [Machine learning engineer jobs](https://sort3d.space/jobs/machine-learning-engineer): Engineer jobs with machine learning, ML, AI or LLM in the title.
+- [AI marketing and growth jobs](https://sort3d.space/jobs/ai-marketing-growth): Marketing and growth jobs at AI companies or with AI in the title.
 - [Terms of service](https://sort3d.space/terms.html)
 - [Privacy notice](https://sort3d.space/privacy.html): Your picks are used only to find your matches, and your data is never sold.
 - [Refund policy](https://sort3d.space/refunds.html)

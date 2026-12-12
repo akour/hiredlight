@@ -1,6 +1,6 @@
 """Browser test of the signed-in matches page against a stand-in database (tests/web/fake-supabase.js).
 No real accounts or network. Run: pip install playwright && playwright install chromium && python3 tests/web/app_test.py"""
-import functools, http.server, pathlib, sys, threading
+import functools, http.server, pathlib, subprocess, sys, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -12,6 +12,16 @@ srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = f"http://127.0.0.1:{srv.server_port}"
 errors, failures = [], []
+ROLE_PAGE_JS = """
+import { ROLES, roleJobs, buildRolePage } from "./engine/roles.mjs";
+const now = new Date();
+const jobs = [
+  { url: "https://jobs.example/aso-1", title: "ASO Manager", company: "Globex Games", location: "Remote, EMEA", mode: "remote", first_seen: now.toISOString(), open: true },
+  { url: "https://jobs.example/aso-2", title: "Senior ASO Specialist", company: "Initech Apps with a very long company name that keeps going", location: "Berlin, Germany; London, United Kingdom; Barcelona, Spain", mode: "hybrid", first_seen: new Date(now - 4 * 864e5).toISOString(), open: true },
+  { url: "https://jobs.example/pm", title: "Product Manager", company: "Acme", location: "London", mode: "onsite", first_seen: now.toISOString(), open: true }];
+const role = ROLES.find(r => r.slug === "aso");
+process.stdout.write(buildRolePage(role, roleJobs(jobs, role), { now, stats: { companies: 70 } }));
+"""
 
 def check(name, ok, got=""):
     print(("PASS " if ok else "FAIL ") + name + ("" if ok else f"  (got: {got})"))
@@ -151,6 +161,36 @@ with sync_playwright() as pw:
         check(f"today: phone, {scheme}: no sideways scroll", not t.evaluate("document.documentElement.scrollWidth > innerWidth"))
         t.screenshot(path=f"/tmp/today-phone-{scheme}.png", full_page=True)
     today(signed_out=True).screenshot(path="/tmp/today-desktop.png", full_page=True)
+    # Role pages are plain HTML built by engine/roles.mjs; build one from stand-in jobs and serve it.
+    role_html = subprocess.run(["node", "--input-type=module", "-e", ROLE_PAGE_JS], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    def role_page(size=(1280, 900), scheme="light", js=True):
+        ctx = b.new_context(viewport={"width": size[0], "height": size[1]}, color_scheme=scheme, java_script_enabled=js)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.route("**/jobs/aso", lambda r: r.fulfill(body=role_html, content_type="text/html"))
+        pg.route(lambda url: not url.startswith(BASE), lambda r: r.abort())
+        pg.goto(BASE + "/jobs/aso"); pg.wait_for_timeout(300)
+        return pg
+    r = role_page(js=False)
+    check("role page: listings readable without scripts", texts(r, ".tpick h3") == ["ASO Manager", "Senior ASO Specialist"], texts(r, ".tpick h3"))
+    check("role page: heading", r.inner_text("h1") == "ASO jobs", r.inner_text("h1"))
+    check("role page: job links go to the employer", r.get_attribute(".tpick h3 a", "href") == "https://jobs.example/aso-1", r.get_attribute(".tpick h3 a", "href"))
+    check("role page: signup link prefills the role", r.get_attribute("#tStart", "href") == "/start.html?title=ASO%20manager", r.get_attribute("#tStart", "href"))
+    ld = r.evaluate("JSON.parse(document.getElementById('ld').textContent)")
+    check("role page: structured data", [x["@type"] for x in ld["@graph"]] == ["CollectionPage", "BreadcrumbList", "ItemList"] and ld["@graph"][2]["numberOfItems"] == 2, ld)
+    check("role page: links to the other role pages", len(texts(r, ".troles a")) == 4, texts(r, ".troles a"))
+    for scheme in ("light", "dark"):
+        r = role_page((390, 844), scheme)
+        check(f"role page: phone, {scheme}: no sideways scroll", not r.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        r.screenshot(path=f"/tmp/role-phone-{scheme}.png", full_page=True)
+    role_page().screenshot(path="/tmp/role-desktop.png", full_page=True)
+    s = b.new_context().new_page()
+    s.on("pageerror", lambda e: errors.append(str(e)))
+    s.route("**/supabase.js", lambda r: r.fulfill(body=FAKE, content_type="application/javascript"))
+    s.route(lambda url: not url.startswith(BASE) and "supabase.js" not in url, lambda r: r.abort())
+    s.add_init_script("window.__signedOut = true")
+    s.goto(BASE + "/start.html?title=ASO%20manager"); s.wait_for_timeout(600)
+    check("start: ?title= from a role page fills in the job title", any("ASO manager" in c for c in texts(s, "#titlesBox .chip")), texts(s, "#titlesBox .chip"))
     b.close()
 
 check("no page errors", not errors, errors)
