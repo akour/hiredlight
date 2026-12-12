@@ -22,32 +22,15 @@ jobs:
               try "$name" workable "https://apply.workable.com/api/v1/widget/accounts/$s" '.jobs | length'
             done
           }
-          probe "Duolingo" duolingo
-          probe "Calm" calm calmcom
-          probe "Headspace" headspace hs
-          probe "Strava" strava
-          probe "Bumble" bumble bumbleinc
-          probe "Flo Health" flohealth flo
-          probe "Babbel" babbel
-          probe "Blinkist" blinkist
-          probe "Hinge" hinge
-          probe "Picsart" picsart
-          probe "Lightricks" lightricks
-          probe "Bending Spoons" bendingspoons bending-spoons
-          probe "Jam City" jamcity
-          probe "Playstudios" playstudios
-          probe "Ludia" ludia
-          probe "Playrix" playrix
-          probe "Outfit7" outfit7
-          probe "MobilityWare" mobilityware
-          probe "MY.GAMES" mygames my-games
-          probe "Liftoff" liftoff
-          probe "Moloco" moloco
-          probe "Digital Turbine" digitalturbine
-          probe "Phiture" phiture
-          probe "SplitMetrics" splitmetrics
-          probe "AppTweak" apptweak
-          probe "Appfigures" appfigures
-          probe "Adapty" adapty
-          probe "Superwall" superwall
+          probe "Mistral AI" mistral mistralai mistral-ai
+          probe "Webflow" webflow
+          probe "Canva" canva Canva
+          probe "Epic Games" epicgames epic-games EpicGames
+          probe "Adjust" adjust adjustgmbh
+          probe "AppsFlyer" appsflyer AppsFlyer
+          probe "SafetyWing" safetywing
+          probe "Tactile Games" tactilegames tactile-games tactile
+          probe "Goodgame Studios" goodgamestudios goodgame Stillfront stillfront
+          probe "2K" 2k 2K take2 take-two TakeTwoInteractiveSoftware
+          echo "Product Madness (Workday, HTTP 429 = rate limited):"; curl -s -o /dev/null -w '%{http_code}\n' -m 20 -A "$ua" "https://aristocrat.wd3.myworkdayjobs.com/AristocratExternalCareersSite"
           echo "probe done"
