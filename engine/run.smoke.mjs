@@ -18,9 +18,10 @@ const T = {
   jobs: [{ url: "https://old/closed", title: "ML Engineer (old)", company: "Acme AI", location: "London", mode: "onsite", content: "", first_seen: new Date().toISOString(), last_seen: "2026-01-01T00:00:00Z", open: true }],
   profiles: [
     { user_id: "11111111-1111-1111-1111-111111111111", email: "trial@x.com", name: "Tia Trial", titles: ["machine learning engineer"], locations: [], remote_only: false, seniority: "", include_words: [], exclude_words: [], alert_channel: "both", email_hour: hourNow, timezone: "UTC", emails_paused: false, created_at: new Date().toISOString() },
+    { user_id: "33333333-3333-3333-3333-333333333333", email: "admin@x.com", name: "Ada Admin", titles: ["machine learning engineer"], locations: [], remote_only: false, seniority: "", include_words: [], exclude_words: [], alert_channel: "both", email_hour: hourNow, timezone: "UTC", emails_paused: false, created_at: "2026-01-01T00:00:00Z" },
     { user_id: "22222222-2222-2222-2222-222222222222", email: "free@x.com", name: "Fred Free", titles: ["machine learning engineer"], locations: [], remote_only: false, seniority: "", include_words: [], exclude_words: [], alert_channel: "both", email_hour: hourNow, timezone: "UTC", emails_paused: false, created_at: "2026-01-01T00:00:00Z" }
   ],
-  subscriptions: [], tracking: [], matches: []
+  subscriptions: [], tracking: [], matches: [], admins: [{ user_id: "33333333-3333-3333-3333-333333333333" }]
 };
 const emails = [];
 
@@ -78,12 +79,13 @@ globalThis.fetch = async (input, init = {}) => {
 
 await import("./run.mjs");
 
-const trial = T.matches.filter(m => m.user_id.startsWith("1")), free = T.matches.filter(m => m.user_id.startsWith("2"));
+const trial = T.matches.filter(m => m.user_id.startsWith("1")), free = T.matches.filter(m => m.user_id.startsWith("2")), admin = T.matches.filter(m => m.user_id.startsWith("3"));
 assert.equal(T.jobs.find(j => j.url === "https://old/closed").open, false, "vanished job is closed");
 assert.equal(T.jobs.filter(j => j.open).length, 15, "15 jobs collected");
 assert.equal(trial.length, 14, "trial user matched all 14 ML jobs (7 direct + 7 via synonym), not the accountant");
 assert.equal(free.length, 3, "free user capped at 3 a day");
-assert.equal(emails.length, 2, "both users emailed at their hour");
+assert.equal(admin.length, 14, "admin account with no plan gets every match, not the free 3");
+assert.equal(emails.length, 3, "all three users emailed at their hour");
 const trialMail = emails.find(e => e.to[0] === "trial@x.com");
 assert.equal((trialMail.html.match(/\d+%<\/span>/g) || []).length, 10, "email shows the top 10");
 assert.ok(/See all 14 matches/.test(trialMail.html), "email links to the rest");
@@ -95,4 +97,4 @@ assert.ok(trialMail.html.includes("21156 Sareeh, Irbid, Jordan") && trialMail.te
 assert.ok(trialMail.headers["List-Unsubscribe"].includes("/functions/v1/unsubscribe?u="), "one-click unsubscribe header");
 assert.ok(T.matches.every(m => m.emailed_at), "matches marked emailed");
 assert.equal(T.companies[0].last_ok, true);
-console.log("SMOKE TEST PASSED", { jobs: T.jobs.length, trialMatches: trial.length, freeMatches: free.length, emails: emails.length });
+console.log("SMOKE TEST PASSED", { jobs: T.jobs.length, trialMatches: trial.length, freeMatches: free.length, adminMatches: admin.length, emails: emails.length });

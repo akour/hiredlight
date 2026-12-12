@@ -74,7 +74,9 @@ Deno.serve(async req => {
     if (!profile?.titles?.length) return json({ matched: 0, total: 0, reason: "no picks" });
     const sub = (await db(`subscriptions?user_id=eq.${user.id}&select=status,trial_ends_at`))?.[0];
     const live = sub && (sub.status !== "on_trial" || !sub.trial_ends_at || new Date(sub.trial_ends_at) > now) ? sub : null;
-    const access = entitlement(profile, live, settings, now);
+    // Admin accounts (admins table, not writable from the website) get full access with no plan.
+    const admin = (await db(`admins?user_id=eq.${user.id}&select=user_id`))?.length > 0;
+    const access = entitlement(profile, live, settings, now, { admin });
     if (access.level === "none") return json({ matched: 0, total: 0, reason: "no access" });
 
     if (body?.replace) await db(`matches?user_id=eq.${user.id}&emailed_at=is.null`, { method: "DELETE", headers: { prefer: "return=minimal" } });

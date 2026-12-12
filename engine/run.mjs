@@ -79,13 +79,15 @@ const since = new Date(now.getTime() - Number(settings.freshness_days ?? 30) * 8
 const openJobs = await allRows(`jobs?open=eq.true&first_seen=gte.${encodeURIComponent(since)}&select=url,title,company,location,mode,content,first_seen`);
 const profiles = await allRows("profiles?select=*");
 const subs = Object.fromEntries((await allRows("subscriptions?select=user_id,status,trial_ends_at")).map(s => [s.user_id, s]));
+// Admin accounts get full access with no plan. The list comes from the admins table, which only the database owner can change.
+const admins = new Set((await allRows("admins?select=user_id")).map(a => a.user_id));
 const hidden = new Set((await allRows("tracking?status=eq.not_relevant&select=user_id,job_url")).map(t => `${t.user_id}|${t.job_url}`));
 
 let matched = 0;
 const fresh = {};
 for (const p of profiles) {
   const sub = subs[p.user_id];
-  const access = entitlement(p, sub && (sub.status !== "on_trial" || !sub.trial_ends_at || new Date(sub.trial_ends_at) > now) ? sub : null, settings, now);
+  const access = entitlement(p, sub && (sub.status !== "on_trial" || !sub.trial_ends_at || new Date(sub.trial_ends_at) > now) ? sub : null, settings, now, { admin: admins.has(p.user_id) });
   if (access.level === "none" || !p.titles?.length) continue;
   // Free users get their small daily batch once, on the day's collection run.
   if (access.level === "free" && !report.refreshed) { fresh[p.user_id] = access; continue; }
