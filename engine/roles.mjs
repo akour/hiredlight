@@ -73,6 +73,8 @@ const MODE = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" };
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 // Inside <script type="application/ld+json">: keep "</script>" and friends from closing the tag.
 const ldJson = obj => JSON.stringify(obj, null, 1).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
+// A role name inside a sentence: "Mobile marketing" -> "mobile marketing", while "ASO" and "AI ..." keep their capitals.
+const inSentence = n => /^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n;
 const pageUrl = slug => `${SITE}/jobs/${slug}`;
 const safeUrl = u => /^https?:\/\//i.test(String(u || "")) ? String(u) : null;
 export const niceDate = (d, opts = { day: "numeric", month: "long", year: "numeric" }) =>
@@ -170,7 +172,7 @@ export function buildRolePage(role, jobs, { now = new Date(), stats = {} } = {})
   };
   const list = shown.length
     ? `<ol class="tpicks">${shown.map(item).join("\n")}</ol>${jobs.length > shown.length ? `\n  <p class="tsub">Showing the ${shown.length} newest of ${jobs.length.toLocaleString("en-US")}. Sorted can send you every one that fits your picks.</p>` : ""}`
-    : `<p class="tnote" id="tEmpty">There are no open ${esc(role.name)} jobs${checked} right now. New ones are listed here the morning they're posted, and Sorted can email them to you.${related ? ` Meanwhile, see <a href="/jobs/${related.slug}">${esc(related.h1.toLowerCase())}</a>.` : ""}</p>`;
+    : `<p class="tnote" id="tEmpty">There are no open ${esc(inSentence(role.name))} jobs${checked} right now. New ones are listed here the morning they're posted, and Sorted can email them to you.${related ? ` Meanwhile, see <a href="/jobs/${related.slug}">${esc(inSentence(related.h1))}</a>.` : ""}</p>`;
 
   const ld = {
     "@context": "https://schema.org",
@@ -181,7 +183,7 @@ export function buildRolePage(role, jobs, { now = new Date(), stats = {} } = {})
         { "@type": "ListItem", position: 1, name: "Sorted job alerts", item: `${SITE}/` },
         { "@type": "ListItem", position: 2, name: "Jobs by role", item: `${SITE}/jobs/` },
         { "@type": "ListItem", position: 3, name: role.h1, item: url }] },
-      { "@type": "ItemList", "@id": `${url}#jobs`, name: `Open ${role.name} jobs`, numberOfItems: shown.length,
+      { "@type": "ItemList", "@id": `${url}#jobs`, name: `Open ${inSentence(role.name)} jobs`, numberOfItems: shown.length,
         itemListElement: shown.map((j, i) => ({ "@type": "ListItem", position: i + 1, name: `${j.title} at ${j.company}`, url: j.url })) }
     ]
   };
@@ -203,10 +205,10 @@ export function buildRolePage(role, jobs, { now = new Date(), stats = {} } = {})
 
   <section class="tcta">
     <div>
-      <h2>Get new ${esc(role.name)} jobs by email</h2>
+      <h2>Get new ${esc(inSentence(role.name))} jobs by email</h2>
       <p>Tell Sorted the job titles, places and level you're after. Every morning it sends you only the new openings that match, each with the reason it fits.</p>
     </div>
-    <a class="btn primary" id="tStart" href="${esc(startHref)}">Get ${esc(role.name)} job alerts</a>
+    <a class="btn primary" id="tStart" href="${esc(startHref)}">Get ${esc(inSentence(role.name))} job alerts</a>
   </section>
 
   ${otherRoles(role.slug)}

@@ -122,3 +122,10 @@ test("sitemap lists the hub and every role with jobs, and replaces its own block
   assert.equal(twice.match(/role pages: built/g).length, 1);
   assert.ok(twice.includes("/jobs/aso<") && !twice.includes("/jobs/mobile-marketing<"));
 });
+
+test("role names read naturally inside sentences, acronyms kept", () => {
+  const mm = buildRolePage(role("mobile-marketing"), [], { now });
+  assert.match(mm, /Get mobile marketing job alerts/);
+  assert.match(mm, /no open mobile marketing jobs/);
+  assert.match(buildRolePage(role("ai-product-manager"), [], { now }), /Get AI product manager job alerts/);
+});
