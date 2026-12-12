@@ -1,6 +1,6 @@
 name: Role pages
 
-# Rebuilds the public role pages (web/jobs/*.html) from the open jobs in the database and commits them,
+# Rebuilds the public role pages (web/jobs/*.html) from the open jobs in the database and commits them (and their sitemap entries),
 # so Cloudflare Pages deploys them as plain HTML that search engines and AI tools can read.
 # Daily at 03:40 UTC (6:40am Amman), after the engine's morning job collection.
 on:
@@ -47,7 +47,7 @@ jobs:
         run: node engine/roles.run.mjs
       - name: Commit the pages
         run: |
-          git add web/jobs
+          git add web/jobs web/sitemap.xml
           if git diff --cached --quiet; then echo "No change."; exit 0; fi
           git config user.name "Sorted bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

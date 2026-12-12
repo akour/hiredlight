@@ -2,10 +2,10 @@
 // Runs each morning from .github/workflows/role-pages.yml, after the engine collects jobs; the workflow
 // commits the pages and Cloudflare Pages deploys them. Read-only on the database.
 // Usage: SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node engine/roles.run.mjs
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { allRows, configured } from "./db.mjs";
-import { ROLES, roleJobs, buildRolePage, buildHubPage } from "./roles.mjs";
+import { ROLES, roleJobs, buildRolePage, buildHubPage, sitemapWithRoles } from "./roles.mjs";
 
 if (!configured()) {
   console.log("Supabase secrets missing: role pages not rebuilt.");
@@ -31,4 +31,6 @@ for (const role of ROLES) {
   await writeFile(out + `${role.slug}.html`, buildRolePage(role, list, { now, stats }));
 }
 await writeFile(out + "index.html", buildHubPage(counts, { now }));
+const sitemap = fileURLToPath(new URL("../web/sitemap.xml", import.meta.url));
+await writeFile(sitemap, sitemapWithRoles(await readFile(sitemap, "utf8"), counts));
 console.log(`Role pages from ${jobs.length} open jobs at ${stats.companies} companies:`, counts);

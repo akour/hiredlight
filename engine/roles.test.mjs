@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ROLES, roleJobs, buildRolePage, buildHubPage, MAX_LISTED } from "./roles.mjs";
+import { ROLES, roleJobs, buildRolePage, buildHubPage, sitemapWithRoles, MAX_LISTED } from "./roles.mjs";
 
 const role = slug => ROLES.find(r => r.slug === slug);
 const now = new Date("2026-12-12T05:00:00Z");
@@ -85,4 +85,40 @@ test("hub page links every role with its count", () => {
   assert.match(html, /2 open jobs/);
   assert.match(html, /No open jobs right now/);
   assert.match(html, /<link rel="canonical" href="https:\/\/sort3d.space\/jobs\/">/);
+});
+
+test("marketing pages leave out hiring, finance, sales and product management jobs that mention growth or GTM", () => {
+  const industryOf = { OpenAI: "AI" };
+  const jobs = [job("GTM Recruiter (Contract)", "OpenAI"), job("Strategic Finance Lead, GTM", "OpenAI"), job("Growth Account Manager", "OpenAI"),
+    job("Director of Product Management, AI & Growth", "OpenAI"), job("Senior Data Engineer, Marketing", "OpenAI"), job("Demand Generation Lead", "OpenAI")];
+  assert.deepEqual(titles("ai-marketing-growth", jobs, industryOf), ["Demand Generation Lead"]);
+});
+
+test("closest fits come first: the role in the title before a related title at a niche company", () => {
+  const industryOf = { Rovio: "Mobile games", Adjust: "App growth & marketing" };
+  const jobs = [job("Marketing Manager", "Adjust", { first_seen: "2026-12-12T00:00:00Z" }), job("Brand Manager", "Rovio", { first_seen: "2026-12-11T00:00:00Z" }),
+    job("User Acquisition Lead", "Adjust", { first_seen: "2026-12-01T00:00:00Z" })];
+  assert.deepEqual(titles("mobile-marketing", jobs, industryOf), ["User Acquisition Lead", "Brand Manager", "Marketing Manager"]);
+});
+
+test("the same job posted once per city is listed once", () => {
+  const jobs = [job("ASO Manager", "B", { location: "Berlin" }), job("ASO Manager", "B", { location: "London", url: "https://jobs.example/2" })];
+  assert.equal(titles("aso", jobs).length, 1);
+});
+
+test("an empty role page is kept out of search and points to a related role", () => {
+  const html = buildRolePage(role("aso"), [], { now });
+  assert.match(html, /<meta name="robots" content="noindex, follow">/);
+  assert.match(html, /href="\/jobs\/mobile-marketing">mobile marketing jobs<\/a>/);
+  assert.ok(!buildRolePage(role("aso"), [job("ASO Lead")], { now }).includes("noindex"));
+});
+
+test("sitemap lists the hub and every role with jobs, and replaces its own block on the next run", () => {
+  const base = '<?xml version="1.0"?>\n<urlset>\n  <url><loc>https://sort3d.space/</loc></url>\n</urlset>\n';
+  const once = sitemapWithRoles(base, { aso: 0, "mobile-marketing": 3, "ai-product-manager": 1, "machine-learning-engineer": 0, "ai-marketing-growth": 2 });
+  assert.ok(once.includes("<loc>https://sort3d.space/jobs/</loc>") && once.includes("/jobs/mobile-marketing<") && !once.includes("/jobs/aso<") && !once.includes("/jobs/machine-learning-engineer<"));
+  assert.ok(once.includes("<loc>https://sort3d.space/</loc>") && once.trim().endsWith("</urlset>"));
+  const twice = sitemapWithRoles(once, { aso: 4 });
+  assert.equal(twice.match(/role pages: built/g).length, 1);
+  assert.ok(twice.includes("/jobs/aso<") && !twice.includes("/jobs/mobile-marketing<"));
 });

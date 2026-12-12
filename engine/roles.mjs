@@ -2,7 +2,7 @@
 // Built as plain HTML by engine/roles.run.mjs each morning, so search engines and AI tools can read the
 // listings without running scripts. Pure functions here so they can be tested; nothing is invented:
 // every listing, count and date comes from the jobs table.
-import { dedupeKey } from "./matching.mjs";
+import { normalize } from "./matching.mjs";
 
 export const SITE = "https://sort3d.space";
 export const MAX_LISTED = 60;
@@ -12,9 +12,10 @@ const AI_ACRONYMS = /\b(AI|ML|LLMs?|GenAI)\b/;
 const AI_PHRASES = /\b(machine learning|artificial intelligence|generative ai|gen ai|deep learning|agentic|ai agents?)\b/i;
 const hasAI = t => AI_ACRONYMS.test(t) || AI_PHRASES.test(t);
 const BUILDER = /\b(engineer|engineering|developer|scientist|architect|programmer|designer)\b/i;
-const MARKETING = /\b(marketing|marketer|growth|user acquisition|demand gen(eration)?|brand manager|brand marketing|lifecycle|crm|seo|sem|ppc|aso|app store optimi[sz]ation|content marketing|content strategist|performance marketing|paid (social|media|search)|go[- ]to[- ]market|gtm|product marketing)\b|\bUA\b/i;
-const NOT_MARKETING = /\btalent acquisition\b|\bgrowth (engineer|engineering)\b/i;
-const isMarketing = t => MARKETING.test(t) && !NOT_MARKETING.test(t) && (!BUILDER.test(t) || /\bmarketing\b/i.test(t));
+const MARKETING = /\b(marketing|marketer|growth|user acquisition|demand gen(eration)?|brand manager|brand marketing|lifecycle|crm|seo|sem|ppc|aso|app store optimi[sz]ation|content marketing|content strategist|performance marketing|paid (social|media|search)|product marketing)\b|\bUA\b/i;
+// Jobs that mention growth or marketing but are another kind of work: hiring, finance, sales, product management, building.
+const NOT_MARKETING = /\b(talent acquisition|recruit(er|ing)?|sourcer|compensation|finance|legal|counsel|account (manager|executive)|sales|product manag(er|ement))\b/i;
+const isMarketing = t => MARKETING.test(t) && !NOT_MARKETING.test(t) && !BUILDER.test(t);
 const PRODUCT_MANAGER = /\b(product manager|product management|product lead|head of product|director of product|vp,? product|product owner|group product|principal product|senior product manager)\b|\bPM\b/i;
 const NOT_PRODUCT_MANAGER = /\b(product marketing|product designer|product design|product engineer|product analyst|product operations|product support)\b/i;
 const MOBILE = /\b(mobile|app|apps|in[- ]app|game|games|gaming)\b/i;
@@ -28,7 +29,8 @@ export const ROLES = [
     description: "Open App Store Optimization (ASO) jobs from employers' own career sites, checked every morning by Sorted job alerts.",
     startTitle: "ASO manager",
     about: "jobs with ASO or App Store Optimization in the title",
-    match: (j) => /\bASO\b/.test(j.title) || /\bapp store optimi[sz]ation\b/i.test(j.title)
+    related: "mobile-marketing",
+    match: (j) => (/\bASO\b/.test(j.title) || /\bapp store optimi[sz]ation\b/i.test(j.title)) ? 0 : false
   },
   {
     slug: "mobile-marketing", name: "Mobile marketing", h1: "Mobile marketing jobs",
@@ -36,7 +38,8 @@ export const ROLES = [
     description: "Open mobile marketing, user acquisition and app growth jobs at app companies and mobile game studios, checked every morning by Sorted job alerts.",
     startTitle: "Mobile marketing manager",
     about: "marketing, growth and user acquisition jobs at mobile game studios and app growth companies, plus any job with mobile or app marketing in the title",
-    match: (j, niche) => isMarketing(j.title) && (MOBILE.test(j.title) || /\b(user acquisition|UA)\b/.test(j.title) || ["Mobile games", "App growth & marketing"].includes(niche))
+    match: (j, niche) => !isMarketing(j.title) ? false
+      : (MOBILE.test(j.title) || /\b(user acquisition|UA)\b/i.test(j.title)) ? 0 : niche === "Mobile games" ? 1 : niche === "App growth & marketing" ? 2 : false
   },
   {
     slug: "ai-product-manager", name: "AI product manager", h1: "AI product manager jobs",
@@ -44,7 +47,7 @@ export const ROLES = [
     description: "Open AI product manager jobs from AI companies' and tech employers' own career sites, checked every morning by Sorted job alerts.",
     startTitle: "AI product manager",
     about: "product manager jobs at AI companies, plus product manager jobs with AI, ML or LLM in the title",
-    match: (j, niche) => PRODUCT_MANAGER.test(j.title) && !NOT_PRODUCT_MANAGER.test(j.title) && (hasAI(j.title) || niche === "AI")
+    match: (j, niche) => !PRODUCT_MANAGER.test(j.title) || NOT_PRODUCT_MANAGER.test(j.title) ? false : hasAI(j.title) ? 0 : niche === "AI" ? 1 : false
   },
   {
     slug: "machine-learning-engineer", name: "Machine learning engineer", h1: "Machine learning engineer jobs",
@@ -52,8 +55,8 @@ export const ROLES = [
     description: "Open machine learning and AI engineer jobs from employers' own career sites, checked every morning by Sorted job alerts.",
     startTitle: "Machine learning engineer",
     about: "engineer jobs with machine learning, ML, AI, LLM or deep learning in the title",
-    match: (j) => /\b(engineer|engineering)\b/i.test(j.title) && (hasAI(j.title) || /\b(MLE|MLOps|LLMOps)\b/.test(j.title))
-      && !/\b(sales|solutions|support|recruit(er|ing)?|account|customer)\b/i.test(j.title) && !/\bmanager\b/i.test(j.title)
+    match: (j) => !/\b(engineer|engineering)\b/i.test(j.title) || /\b(sales|solutions|support|recruit(er|ing)?|account|customer|manager)\b/i.test(j.title) ? false
+      : /\b(machine learning|deep learning|applied ai|ai engineer)\b/i.test(j.title) || /\b(ML|MLE|MLOps|LLMOps)\b/.test(j.title) ? 0 : hasAI(j.title) ? 1 : false
   },
   {
     slug: "ai-marketing-growth", name: "AI marketing and growth", h1: "AI marketing and growth jobs",
@@ -61,7 +64,7 @@ export const ROLES = [
     description: "Open marketing and growth jobs at AI companies, and AI marketing roles elsewhere, checked every morning by Sorted job alerts.",
     startTitle: "Growth marketing manager",
     about: "marketing and growth jobs at AI companies, plus marketing jobs with AI in the title",
-    match: (j, niche) => isMarketing(j.title) && (hasAI(j.title) || niche === "AI")
+    match: (j, niche) => !isMarketing(j.title) ? false : hasAI(j.title) ? 0 : niche === "AI" ? 1 : false
   }
 ];
 
@@ -74,13 +77,18 @@ const safeUrl = u => /^https?:\/\//i.test(String(u || "")) ? String(u) : null;
 export const niceDate = (d, opts = { day: "numeric", month: "long", year: "numeric" }) =>
   new Date(d).toLocaleDateString("en-GB", { ...opts, timeZone: "Asia/Amman" });
 
-// Open jobs for one role, one per title+company+place, newest first.
+// Open jobs for one role. match() gives a tier: 0 for the closest fit (the role in the title), higher for looser
+// fits (a related title at a company in the right niche), false for no fit. Closest fits first, then newest.
+// One per title and company: employers often post the same job once per city.
 export function roleJobs(jobs, role, industryOf = {}) {
   const seen = new Set();
   return jobs
-    .filter(j => j.open !== false && j.title && j.company && safeUrl(j.url) && String(j.title).length <= 160 && role.match(j, industryOf[j.company] || ""))
-    .sort((a, b) => new Date(b.first_seen) - new Date(a.first_seen) || String(a.title).localeCompare(String(b.title)))
-    .filter(j => { const k = dedupeKey(j); if (seen.has(k)) return false; seen.add(k); return true; });
+    .filter(j => j.open !== false && j.title && j.company && safeUrl(j.url) && String(j.title).length <= 160)
+    .map(j => ({ j, tier: role.match(j, industryOf[j.company] || "") }))
+    .filter(x => x.tier !== false && x.tier != null)
+    .sort((a, b) => a.tier - b.tier || new Date(b.j.first_seen) - new Date(a.j.first_seen) || String(a.j.title).localeCompare(String(b.j.title)))
+    .map(x => x.j)
+    .filter(j => { const k = `${normalize(j.title)}|${normalize(j.company)}`; if (seen.has(k)) return false; seen.add(k); return true; });
 }
 
 const where = j => {
@@ -90,7 +98,7 @@ const where = j => {
   return loc || mode || "";
 };
 
-function head({ title, description, url, ld }) {
+function head({ title, description, url, ld, noindex = false }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -105,7 +113,7 @@ function head({ title, description, url, ld }) {
 <meta property="og:image" content="${SITE}/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="${esc(url)}">
+<link rel="canonical" href="${esc(url)}">${noindex ? '\n<meta name="robots" content="noindex, follow">' : ""}
 <link rel="stylesheet" href="/style.css?v=22"><script src="/theme.js?v=1"></script>
 <script type="application/ld+json" id="ld">
 ${ldJson(ld)}
@@ -141,6 +149,7 @@ export function buildRolePage(role, jobs, { now = new Date(), stats = {} } = {})
   const fresh = jobs.filter(j => (now - new Date(j.first_seen)) / 864e5 <= 1).length;
   const updated = niceDate(now);
   const startHref = `/start.html?title=${encodeURIComponent(role.startTitle)}`;
+  const related = ROLES.find(r => r.slug === role.related);
   const checked = stats.companies ? ` at the ${Number(stats.companies).toLocaleString("en-US")} companies Sorted checks` : " at the companies Sorted checks";
 
   const summary = jobs.length
@@ -160,7 +169,7 @@ export function buildRolePage(role, jobs, { now = new Date(), stats = {} } = {})
   };
   const list = shown.length
     ? `<ol class="tpicks">${shown.map(item).join("\n")}</ol>${jobs.length > shown.length ? `\n  <p class="tsub">Showing the ${shown.length} newest of ${jobs.length.toLocaleString("en-US")}. Sorted can send you every one that fits your picks.</p>` : ""}`
-    : `<p class="tnote" id="tEmpty">There are no open ${esc(role.name)} jobs${checked} right now. New ones are listed here the morning they're posted, and Sorted can email them to you.</p>`;
+    : `<p class="tnote" id="tEmpty">There are no open ${esc(role.name)} jobs${checked} right now. New ones are listed here the morning they're posted, and Sorted can email them to you.${related ? ` Meanwhile, see <a href="/jobs/${related.slug}">${esc(related.h1.toLowerCase())}</a>.` : ""}</p>`;
 
   const ld = {
     "@context": "https://schema.org",
@@ -176,7 +185,7 @@ export function buildRolePage(role, jobs, { now = new Date(), stats = {} } = {})
     ]
   };
 
-  return head({ title: role.title, description: role.description, url, ld }) + `
+  return head({ title: role.title, description: role.description, url, ld, noindex: !jobs.length }) + `
 <div class="wrap">
 <main class="today role" id="main">
   <nav class="tcrumbs" aria-label="Breadcrumb"><a href="/">Sorted</a> <span aria-hidden="true">/</span> <a href="/jobs/">Jobs by role</a> <span aria-hidden="true">/</span> <span aria-current="page">${esc(role.h1)}</span></nav>
@@ -248,4 +257,15 @@ ${ROLES.map(r => `  <li class="tpick"><div class="tbody"><h3><a href="/jobs/${r.
 </div>
 
 ` + foot();
+}
+
+// The role-page block of sitemap.xml, between its markers: the hub plus every role with open jobs.
+// An empty role page is marked noindex, so it stays out of the sitemap until it has jobs again.
+export function sitemapWithRoles(xml, counts) {
+  const start = "  <!-- role pages: built by engine/roles.run.mjs -->\n", end = "  <!-- /role pages -->\n";
+  const block = start + [`${SITE}/jobs/`, ...ROLES.filter(r => counts[r.slug] > 0).map(r => pageUrl(r.slug))]
+    .map(u => `  <url><loc>${u}</loc><changefreq>daily</changefreq></url>\n`).join("") + end;
+  const a = xml.indexOf(start), b = xml.indexOf(end);
+  if (a >= 0 && b > a) return xml.slice(0, a) + block + xml.slice(b + end.length);
+  return xml.replace("</urlset>", block + "</urlset>");
 }
