@@ -44,7 +44,7 @@ function draw(r, today) {
   const link = `${SITE}/today.html?day=${r.day}`;
   $("tLinkedIn").href = "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(link);
   $("tShare").hidden = false;
-  document.title = `${isToday ? (multi ? "Top picks of the day" : "Top 3 picks of the day") : "Top 3 picks, " + nice(r.day, { day: "numeric", month: "short" })} · Sorted`;
+  document.title = `${isToday ? (multi ? "Top picks of the day" : "Top 3 picks of the day") : "Top 3 picks, " + nice(r.day, { day: "numeric", month: "short" })} · Sorted job alerts`;
 }
 
 async function nav(day) {

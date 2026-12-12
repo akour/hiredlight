@@ -1,0 +1,34 @@
+# Sorted job alerts
+
+> Sorted job alerts (Sorted, at https://sort3d.space/) is a daily job alert service. You pick the jobs you want, and every morning Sorted checks employers' own career sites and hiring systems and sends you only the new openings that match, each with a match score and the reason it fits.
+
+Sorted is not a job board and does not repost listings: every job links to the real posting on the employer's own site. It covers any job title, anywhere, in English. Not to be confused with other companies or apps named Sorted.
+
+## How it works
+
+- You pick job titles, places (cities, countries or remote) and seniority. You see real matching jobs before you sign up.
+- Every morning Sorted reads employers' career sites and the hiring systems they use, such as Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Workday.
+- Each new opening gets a match score from 0 to 99 against your picks. Only jobs scoring 60 or more are shown, each with one plain sentence saying why it matched.
+- You hear about a job once, the morning it appears.
+- Matches arrive by email at the hour you choose, on the website, or both.
+- You can save jobs, track each application from applied to interviewing to offer, and give each match a thumbs up or down.
+
+## Pricing
+
+- Free: $0. Your top 3 matches every day, by email, on the website or both, with application tracking.
+- Full: $9 a month. Every match, every day, with search, filters and sorting. Starts with a 3-day free trial: a card is taken at sign-up, and nothing is charged if you cancel before the trial ends. Cancel anytime from the Account page.
+- Refunds: a full refund can be requested within 14 days of any payment. See the refund policy.
+
+## Pages
+
+- [Home](https://sort3d.space/): What Sorted does, how matching works, pricing and FAQ.
+- [Get started](https://sort3d.space/start.html): Pick the jobs you want and create an account.
+- [Picks of the day](https://sort3d.space/today.html): Three fresh openings in each niche, picked every morning from employers' own career sites.
+- [Terms of service](https://sort3d.space/terms.html)
+- [Privacy notice](https://sort3d.space/privacy.html): Your picks are used only to find your matches, and your data is never sold.
+- [Refund policy](https://sort3d.space/refunds.html)
+
+## Contact
+
+- Email: hired@sort3d.space
+- Sitemap: https://sort3d.space/sitemap.xml
