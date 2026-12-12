@@ -4,6 +4,9 @@
 const TITLE_IDEAS = ["Machine learning engineer", "AI product manager", "Software engineer", "Product manager", "Data analyst", "Marketing manager", "Product designer", "Sales manager"];
 const EXCLUDE_IDEAS = ["intern", "contract", "part-time", "unpaid", "commission only"];
 const picks = Object.assign({ titles: [], locations: [], remote_only: false, seniority: null, exclude_words: [], alert_channel: null, email_hour: null, where: null }, takePicksFromSignup() || {});
+// Role pages link here with ?title=..., so the first step starts with that job title.
+const askedTitle = (new URLSearchParams(location.search).get("title") || "").trim().slice(0, 80);
+if (askedTitle && !picks.titles.some(t => t.toLowerCase() === askedTitle.toLowerCase())) picks.titles.push(askedTitle);
 if (picks.titles.length && picks.where == null) picks.where = picks.remote_only ? "remote" : picks.locations.length ? "places" : null;
 let user = null, steps = [], i = 0;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;

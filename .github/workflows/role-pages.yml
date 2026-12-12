@@ -1,0 +1,56 @@
+name: Role pages
+
+# Rebuilds the public role pages (web/jobs/*.html) from the open jobs in the database and commits them (and their sitemap entries),
+# so Cloudflare Pages deploys them as plain HTML that search engines and AI tools can read.
+# Daily at 03:40 UTC (6:40am Amman), after the engine's morning job collection.
+on:
+  schedule:
+    - cron: "40 3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths: ["engine/roles*.mjs", ".github/workflows/role-pages.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: role-pages-${{ github.head_ref || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Pull requests from forks get no secrets and can't push back: skip them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test engine/roles.test.mjs
+      - name: Get the database service key
+        if: env.SUPABASE_SERVICE_ROLE_KEY == ''
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          # No service key saved as a secret: fetch it with the Supabase access token instead.
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || exit 0
+          key=$(curl -sf "https://api.supabase.com/v1/projects/krkcaeagjtznkdanqvyd/api-keys?reveal=true" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.[] | select(.name=="service_role") | .api_key')
+          echo "::add-mask::$key"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$key" >> "$GITHUB_ENV"
+      - name: Build the pages
+        run: node engine/roles.run.mjs
+      - name: Commit the pages
+        run: |
+          git add web/jobs web/sitemap.xml
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git config user.name "Sorted bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update role pages"
+          git pull --rebase origin "${{ github.head_ref || github.ref_name }}"
+          git push origin "HEAD:${{ github.head_ref || github.ref_name }}"

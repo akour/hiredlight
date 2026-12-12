@@ -6,4 +6,11 @@
   <url><loc>https://sort3d.space/privacy.html</loc></url>
   <url><loc>https://sort3d.space/refunds.html</loc></url>
   <url><loc>https://sort3d.space/today.html</loc><changefreq>daily</changefreq></url>
+  <!-- role pages: built by engine/roles.run.mjs -->
+  <url><loc>https://sort3d.space/jobs/</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://sort3d.space/jobs/mobile-marketing</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://sort3d.space/jobs/ai-product-manager</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://sort3d.space/jobs/machine-learning-engineer</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://sort3d.space/jobs/ai-marketing-growth</loc><changefreq>daily</changefreq></url>
+  <!-- /role pages -->
 </urlset>
