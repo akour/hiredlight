@@ -31,6 +31,10 @@ Approved spec: "Sorted MVP Spec" (Claude Docs, approved 4 Dec 2026). Rules: very
 2. Score fresh open jobs for every person with access (paid, trial, or free tier capped at N a day) using `engine/matching.mjs`: rule-based, synonyms from settings, minimum score from settings.
 3. For people whose chosen local hour is now: email the top `email_job_cap` new matches, link to the site for the rest, send nothing if there's nothing new, one-click unsubscribe.
 
+## Role pages (`web/jobs/`), every morning
+
+Public SEO pages, one per job type (ASO, mobile marketing, AI product manager, machine learning engineer, AI marketing and growth) plus a `/jobs/` hub. The `jobs` table is readable only when signed in, so these are built as plain HTML rather than loaded in the browser: the **Role pages** workflow (`.github/workflows/role-pages.yml`, 03:40 UTC) runs `engine/roles.run.mjs`, which reads open jobs with the service key, writes `web/jobs/*.html` and the role block of `web/sitemap.xml`, and commits them; Cloudflare Pages deploys the commit. Title rules per role live in `engine/roles.mjs` (tested in `engine/roles.test.mjs`). A role with no open jobs is marked noindex and left out of the sitemap until it has jobs again. Run it by hand with "Run workflow" on the Actions page.
+
 ## What changed from Habibi Jobs
 
 Kept: daily Action, Supabase, Resend, job-board fetchers (with their tests). Billing moved from Lemon Squeezy to Paddle.
