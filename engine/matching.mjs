@@ -333,8 +333,11 @@ export function scoreJob(job, picks, settings, now = new Date()) {
   return { score, why: sentence.charAt(0).toUpperCase() + sentence.slice(1) + ".", mode, outside };
 }
 
-/** Who gets what: paid, app trial, free tier or nothing. */
-export function entitlement(profile, subscription, settings, now = new Date()) {
+/** Who gets what: admin, paid, app trial, free tier or nothing.
+ * admin is true only for accounts in the admins table, which the website can't write to (Ahmed, Dec 12:
+ * admin accounts get full access with no plan, so he can test). */
+export function entitlement(profile, subscription, settings, now = new Date(), { admin = false } = {}) {
+  if (admin === true) return { level: "full", admin: true };
   if (subscription && ["active", "on_trial", "past_due"].includes(subscription.status)) return { level: "full" };
   const trialDays = Number(settings.trial_days ?? 0);
   if (settings.trial_enabled && !settings.trial_card_required && trialDays > 0) {
