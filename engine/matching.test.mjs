@@ -136,11 +136,23 @@ test("industry picks boost a marketing job but never qualify one alone", () => {
   assert.match(games.why, /Mobile Games industry/);
 });
 
-test("for marketing picks, engineering titles are dropped unless the title is marketing too", () => {
+test("for marketing picks, the role decides the family, not the team name", () => {
   const s = { min_score: 60, freshness_days: 30 };
-  assert.ok(scoreJob(job("Data Scientist, Marketing Analytics"), { titles: ["marketing"] }, s, now), "a marketing word keeps it");
+  const mkt = { titles: ["Marketing", "ASO", "AI Marketing"] };
+  // Real titles that slipped into marketing emails (Dec 9 and Dec 10) or sit on the Dec 12 role pages.
+  assert.equal(scoreJob(job("Data Scientist, Growth Marketing"), mkt, s, now), null);
+  assert.equal(scoreJob(job("Marketing Engineer, GTM"), mkt, s, now), null);
+  assert.equal(scoreJob(job("Data Science Leader, B2B Marketing & Demand Generation"), mkt, s, now), null);
+  assert.equal(scoreJob(job("Data Scientist, Marketing Analytics"), mkt, s, now), null);
+  assert.equal(scoreJob(job("Talent Acquisition Partner, Marketing"), mkt, s, now), null);
+  assert.equal(scoreJob(job("2D Marketing Artist"), mkt, s, now), null);
   assert.equal(scoreJob(job("Data Scientist"), { titles: ["marketing"] }, s, now), null);
-  assert.ok(scoreJob(job("Marketing Engineer"), { titles: ["marketing"] }, s, now));
+  // Marketing roles stay, including ones whose names sound close to another family.
+  for (const t of ["Product Marketing Manager", "Growth Marketing Manager, B2B SEO & AEO", "Growth Marketing Lead, EMEA",
+    "Head of Marketing, ANZ", "Customer Marketing Manager"]) assert.ok(scoreJob(job(t), mkt, s, now), t);
+  // Someone who picked that kind of work keeps it.
+  assert.ok(scoreJob(job("Marketing Engineer"), { titles: ["marketing engineer"] }, s, now));
+  assert.ok(scoreJob(job("Data Scientist, Growth Marketing"), { titles: ["marketing", "data scientist"] }, s, now));
   assert.ok(scoreJob(job("Software Engineer"), { titles: ["software engineer"] }, s, now), "engineering picks keep engineering titles");
 });
 
