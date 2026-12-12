@@ -187,3 +187,12 @@ test("with no country set, nothing is filtered out by region", () => {
   const s = { min_score: 60, freshness_days: 30 };
   assert.ok(scoreJob(job("Marketing Manager", { location: "Remote-NAMER", first_seen: "2026-12-08" }), { titles: ["marketing"], remote_only: true }, s, dec8Now));
 });
+
+test("a job first seen later in the same run reads as posted today, never -1 days", () => {
+  const runStart = new Date("2026-12-11T09:07:00Z");
+  const savedLater = job("Marketing Manager", { first_seen: "2026-12-11T09:07:40Z" });
+  const r = scoreJob(savedLater, { titles: ["marketing manager"] }, settings, runStart);
+  assert.ok(r);
+  assert.match(r.why, /posted today/);
+  assert.doesNotMatch(r.why, /-\d+ days?/);
+});
