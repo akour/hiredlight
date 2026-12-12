@@ -17,7 +17,7 @@ test("mobile marketing: marketing at mobile/app companies or with mobile in the 
   const industryOf = { Rovio: "Mobile games", Adjust: "App growth & marketing", Figma: "SaaS & tools" };
   const jobs = [job("Marketing Manager", "Rovio"), job("Growth Engineer", "Rovio"), job("Senior UA Manager", "Figma"),
     job("Mobile Marketing Lead", "Figma"), job("Brand Marketing Manager", "Figma"), job("Talent Acquisition Partner", "Adjust"),
-    job("User Acquisition Manager", "Adjust"), job("Software Engineer", "Adjust")];
+    job("User Acquisition Manager", "Adjust"), job("Software Engineer", "Adjust"), job("Product Marketing Manager, Agentic Apps", "Figma")];
   assert.deepEqual(titles("mobile-marketing", jobs, industryOf).sort(), ["Marketing Manager", "Mobile Marketing Lead", "Senior UA Manager", "User Acquisition Manager"]);
 });
 

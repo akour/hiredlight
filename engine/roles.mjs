@@ -18,7 +18,8 @@ const NOT_MARKETING = /\b(talent acquisition|recruit(er|ing)?|sourcer|compensati
 const isMarketing = t => MARKETING.test(t) && !NOT_MARKETING.test(t) && !BUILDER.test(t);
 const PRODUCT_MANAGER = /\b(product manager|product management|product lead|head of product|director of product|vp,? product|product owner|group product|principal product|senior product manager)\b|\bPM\b/i;
 const NOT_PRODUCT_MANAGER = /\b(product marketing|product designer|product design|product engineer|product analyst|product operations|product support)\b/i;
-const MOBILE = /\b(mobile|app|apps|in[- ]app|game|games|gaming)\b/i;
+// Mobile in the title. Not a bare "app" or "apps", which also name web and business software ("Agentic Apps").
+const MOBILE = /\b(mobile|in[- ]app|app store|app marketing|app growth|app installs?)\b/i;
 
 // The launch roles (Sorted product plan, Dec 11). slug -> page at /jobs/<slug>.
 // `startTitle` prefills the first step of Get started. `about` says exactly which jobs the page lists.
