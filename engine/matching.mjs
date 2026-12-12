@@ -127,11 +127,48 @@ const ENGINEERING_WORDS = ["engineer", "engineers", "engineering", "developer", 
 const REGION_LABEL = /\((geo|emea|apac|namer|americas|europe|latam|anz|uk|usa|us)\)/gi;
 
 const cleanTitle = title => String(title ?? "").replace(REGION_LABEL, " ");
+
+// Title focus (flat-score fix, Dec 12). A pick that is most of the title ("Head of Marketing") is a closer
+// match than one word in a long title ("Sr. Partner Marketing Manager, AWS & AI Partners"). Level words,
+// small words and places don't count as part of the role, so "Head of Marketing, Korea" is all marketing.
+const LEVEL_WORDS = ["senior", "sr", "junior", "jr", "lead", "leader", "head", "principal", "staff", "associate", "director",
+  "vp", "vice", "president", "chief", "manager", "mgr", "specialist", "coordinator", "intern", "contract", "freelance", "temporary"];
+const SMALL_WORDS = ["of", "the", "and", "&", "for", "to", "in", "at", "a", "an", "with", "on", "i", "ii", "iii", "iv"];
+const PLACE_WORDS = ["emea", "apac", "apj", "anz", "uki", "dach", "namer", "amer", "americas", "latam", "lata", "gcr", "mena", "mea",
+  "cee", "sea", "eu", "us", "usa", "uk", "uae", "ksa", "nordics", "benelux", "korea", "remote", "hybrid", "onsite", "global", "worldwide"];
+const COUNTRY_WORDS = (() => {
+  const words = new Set();
+  try {
+    const names = new Intl.DisplayNames(["en"], { type: "region" });
+    const A = 65;
+    for (let i = 0; i < 26; i++) for (let k = 0; k < 26; k++) {
+      const code = String.fromCharCode(A + i, A + k);
+      let name; try { name = names.of(code); } catch { continue; }
+      if (!name || name === code) continue;
+      const w = normalize(name).trim().split(" ");
+      if (w.length === 1) words.add(w[0]);
+    }
+  } catch { /* no Intl data: places still count as words, which only lowers focus a little */ }
+  return words;
+})();
+const SKIP_WORDS = new Set([...LEVEL_WORDS, ...SMALL_WORDS, ...PLACE_WORDS]);
+const roleWords = text => normalize(text).trim().split(" ").filter(w => w && !SKIP_WORDS.has(w) && !COUNTRY_WORDS.has(w));
+
+/** Share of the title's role words that the matched words cover, 0-1. */
+export function titleFocus(title, matched) {
+  const role = roleWords(title);
+  if (!role.length) return 1;
+  const want = new Set(roleWords(matched));
+  const hits = role.filter(w => want.has(w)).length || 1;
+  return Math.min(1, hits / role.length);
+}
 const pickKey = pick => normalize(pick).trim();
 const isIndustry = pick => INDUSTRY_PICKS.includes(pickKey(pick));
 const isMarketingPick = pick => pickKey(pick).split(" ").some(word => MARKETING_WORDS.includes(word));
 
-// How strongly one pick matches a title: 70 exact phrase, 58 via a synonym, 40 partly, or null.
+// How strongly one pick matches a title, or null. The base depends on how it matched, and the rest on how
+// much of the title the pick is (title focus): exact phrase 60-74, acronym with context 58-70,
+// synonym 54-66, partly 40.
 function titleStrength(title, pick, synonyms) {
   const p = pickKey(pick);
   if (!p) return null;
@@ -142,11 +179,12 @@ function titleStrength(title, pick, synonyms) {
     if (!phrase && !hasTerm(title, p)) return null;
     const uppercase = new RegExp(`(^|[^A-Za-z])${p.toUpperCase()}($|[^A-Za-z])`).test(title);
     const context = phrase || (uppercase && MARKETING_ACRONYMS.includes(p)) || MARKETING_WORDS.some(w => w !== p && hasTerm(title, w));
-    return context ? { points: 66, how: `Matches "${pick}" in the title` } : null;
+    const said = phrase ? ACRONYM_PHRASES[p].find(ph => hasTerm(title, ph)) : p;
+    return context ? { points: Math.max(58, 54 + Math.round(16 * titleFocus(title, said))), how: `Matches "${pick}" in the title` } : null;
   }
-  if (hasTerm(title, p)) return { points: 70, how: `Matches "${pick}" in the title` };
+  if (hasTerm(title, p)) return { points: Math.max(60, 56 + Math.round(18 * titleFocus(title, p))), how: `Matches "${pick}" in the title` };
   const alt = (synonyms[p] || []).find(word => hasTerm(title, word));
-  if (alt) return { points: 62, how: `Matches "${pick}" in the title, via "${alt}"` };
+  if (alt) return { points: Math.max(54, 50 + Math.round(16 * titleFocus(title, alt))), how: `Matches "${pick}" in the title, via "${alt}"` };
   const words = p.split(" ");
   if (words.length >= 2) {
     const hits = words.filter(word => hasTerm(title, word)).length;
@@ -160,8 +198,9 @@ function titleStrength(title, pick, synonyms) {
  * picks: { titles[], locations[], remote_only, seniority, include_words[], exclude_words[] }
  * settings: { min_score, freshness_days, synonyms }
  * The score is built from parts, so jobs spread across 0-99 instead of clustering on one value:
- * title strength (70 exact, 66 acronym with context, 58 synonym, 50 marketing role family, 40 partly),
- * then level, place, extra words and freshness add or take away points.
+ * title strength (60-74 exact, 58-70 acronym with context, 54-66 synonym, 50 marketing role family, 40 partly,
+ * the higher end when the pick is most of the title), then level, place, extra words and freshness
+ * (8 today, 6 yesterday, 4 within 3 days, 2 within a week) add or take away points.
  */
 export function scoreJob(job, picks, settings, now = new Date()) {
   const titles = picks.titles || [];
@@ -211,10 +250,12 @@ export function scoreJob(job, picks, settings, now = new Date()) {
 
   const mentioned = (picks.include_words || []).filter(w => hasTerm(`${title} ${job.content || ""}`, w));
   if (mentioned.length) { score += Math.min(15, 5 * mentioned.length); why.push(`mentions ${mentioned.join(", ")}`); }
-  if (job.first_seen && ageInDays(job.first_seen, now) <= 3) {
-    score += 5;
+  if (job.first_seen) {
     const age = ageInDays(job.first_seen, now);
-    why.push(age === 0 ? "posted today" : age === 1 ? "posted yesterday" : `posted ${age} days ago`);
+    if (age <= 7) {
+      score += age === 0 ? 8 : age === 1 ? 6 : age <= 3 ? 4 : 2;
+      why.push(age === 0 ? "posted today" : age === 1 ? "posted yesterday" : age <= 3 ? `posted ${age} days ago` : "posted this week");
+    }
   }
 
   score = Math.max(0, Math.min(99, Math.round(score)));
