@@ -74,6 +74,15 @@ test("entitlement follows admin settings", () => {
   assert.equal(entitlement(profile, { status: "active" }, { ...s, trial_enabled: false }, now).level, "full");
 });
 
+test("admin accounts get full access with no plan; nobody else does", () => {
+  const off = { trial_enabled: false, free_tier_enabled: false };
+  const old = { created_at: "2026-01-01T00:00:00Z" };
+  assert.equal(entitlement(old, null, off, now, { admin: true }).level, "full");
+  assert.equal(entitlement(old, null, off, now).level, "none");
+  assert.equal(entitlement(old, null, off, now, { admin: "true" }).level, "none", "only a real true counts");
+  assert.equal(entitlement(old, null, { ...off, free_tier_enabled: true }, now, { admin: false }).level, "free");
+});
+
 // Fix 1 and Fix 3 (Sudo's matching spec). Picks are rebuilt from the Dec 8 email's "picks:" line;
 // the live profile rows were not readable from here, so these fixtures are an approximation.
 const dec8 = { titles: ["Marketing", "ASO", "Mobile Games", "AI Marketing", "GEO", "AEO"], remote_only: true };
@@ -186,13 +195,4 @@ test("a US or Canadian user sees their own remote roles", () => {
 test("with no country set, nothing is filtered out by region", () => {
   const s = { min_score: 60, freshness_days: 30 };
   assert.ok(scoreJob(job("Marketing Manager", { location: "Remote-NAMER", first_seen: "2026-12-08" }), { titles: ["marketing"], remote_only: true }, s, dec8Now));
-});
-
-test("admin accounts get full access with no plan; nobody else does", () => {
-  const off = { trial_enabled: false, free_tier_enabled: false };
-  const old = { created_at: "2026-01-01T00:00:00Z" };
-  assert.equal(entitlement(old, null, off, now, { admin: true }).level, "full");
-  assert.equal(entitlement(old, null, off, now).level, "none");
-  assert.equal(entitlement(old, null, off, now, { admin: "true" }).level, "none", "only a real true counts");
-  assert.equal(entitlement(old, null, { ...off, free_tier_enabled: true }, now, { admin: false }).level, "free");
 });
