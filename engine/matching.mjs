@@ -122,7 +122,21 @@ const ACRONYM_PHRASES = {
 const MARKETING_ROLE_FAMILY = ["creative strategist", "content strategist", "campaign manager", "user acquisition", "brand manager", "growth manager", "partnerships manager"];
 // Industry picks describe a sector, not a job: they can boost a matching job, never qualify one alone.
 const INDUSTRY_PICKS = ["mobile games", "mobile game", "games", "gaming", "saas", "fintech", "ecommerce", "e commerce", "crypto", "healthcare"];
-const ENGINEERING_WORDS = ["engineer", "engineers", "engineering", "developer", "developers", "architect", "qa", "sdet", "devops", "sre", "programmer", "scientist"];
+// Other kinds of work that often carry a marketing word in the title ("Data Scientist, Growth Marketing",
+// "Marketing Engineer, GTM", "Talent Acquisition Partner"). The role is the job itself, not the team it sits in,
+// so for marketing picks a title in one of these families is dropped even when it also says marketing,
+// unless the person picked that kind of work too. Same families as the role pages (engine/roles.mjs).
+const OTHER_FAMILIES = {
+  building: ["engineer", "engineers", "engineering", "developer", "developers", "architect", "qa", "sdet", "devops", "sre", "programmer",
+    "scientist", "data science", "designer"],
+  hiring: ["talent acquisition", "recruiter", "recruiting", "recruitment", "sourcer"],
+  sales: ["sales", "account executive", "account manager"],
+  finance: ["finance", "accountant", "accounting", "compensation"],
+  legal: ["legal", "counsel", "paralegal"],
+  product: ["product manager", "product management", "product owner"],
+  making: ["artist", "animator", "animation", "illustrator", "video editor", "videographer", "motion graphics"]
+};
+const familiesIn = text => Object.keys(OTHER_FAMILIES).filter(f => OTHER_FAMILIES[f].some(w => hasTerm(text, w)));
 // A region label such as "(Geo)" in a title says where the role sits, not what it is about.
 const REGION_LABEL = /\((geo|emea|apac|namer|americas|europe|latam|anz|uk|usa|us)\)/gi;
 
@@ -216,9 +230,13 @@ export function scoreJob(job, picks, settings, now = new Date()) {
   const title = cleanTitle(job.title);
   const marketingPicks = titles.some(isMarketingPick);
 
-  // Role family: for marketing picks, an engineering title is dropped unless the title is marketing too.
-  const engineeringPick = titles.some(p => !isIndustry(p) && ENGINEERING_WORDS.some(w => hasTerm(p, w)));
-  if (marketingPicks && !engineeringPick && ENGINEERING_WORDS.some(w => hasTerm(title, w)) && !MARKETING_WORDS.some(w => hasTerm(title, w))) return null;
+  // Role family: for marketing picks, a title in another family of work (building, hiring, sales, finance,
+  // legal, product management, art and video) is dropped, even with a marketing word in it, unless a pick
+  // is in that family too.
+  if (marketingPicks) {
+    const picked = new Set(titles.filter(p => !isIndustry(p)).flatMap(familiesIn));
+    if (familiesIn(title).some(f => !picked.has(f))) return null;
+  }
 
   let best = null;
   const consider = hit => { if (hit && (!best || hit.points > best.points)) best = hit; };
