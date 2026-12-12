@@ -15,11 +15,19 @@ const BUILDER = /\b(engineer|engineering|developer|scientist|architect|programme
 const MARKETING = /\b(marketing|marketer|growth|user acquisition|demand gen(eration)?|brand manager|brand marketing|lifecycle|crm|seo|sem|ppc|aso|app store optimi[sz]ation|content marketing|content strategist|performance marketing|paid (social|media|search)|product marketing)\b|\bUA\b/i;
 // Jobs that mention growth or marketing but are another kind of work: hiring, finance, sales, product management, building.
 const NOT_MARKETING = /\b(talent acquisition|recruit(er|ing)?|sourcer|compensation|finance|legal|counsel|account (manager|executive)|sales|product manag(er|ement))\b/i;
-const isMarketing = t => MARKETING.test(t) && !NOT_MARKETING.test(t) && !BUILDER.test(t);
+// Art, animation and video makers who work for a marketing team ("2D Marketing Artist", "Animator (Marketing)"):
+// creative production, not marketing. Left off every marketing page (Product Lead review, Dec 12).
+const MAKER = /\b(artist|animator|animation|illustrator|video editor|videographer|motion graphics)\b/i;
+const isMarketing = t => MARKETING.test(t) && !NOT_MARKETING.test(t) && !BUILDER.test(t) && !MAKER.test(t);
 const PRODUCT_MANAGER = /\b(product manager|product management|product lead|head of product|director of product|vp,? product|product owner|group product|principal product|senior product manager)\b|\bPM\b/i;
 const NOT_PRODUCT_MANAGER = /\b(product marketing|product designer|product design|product engineer|product analyst|product operations|product support)\b/i;
-// Mobile in the title. Not a bare "app" or "apps", which also name web and business software ("Agentic Apps").
-const MOBILE = /\b(mobile|in[- ]app|app store|app marketing|app growth|app installs?)\b/i;
+// Mobile in the title: mobile, app, user acquisition, ASO. Not "apps", which also names web and business software ("Agentic Apps").
+const MOBILE = /\b(mobile|in[- ]app|app|user acquisition|app store optimi[sz]ation)\b/i;
+const MOBILE_ACRONYMS = /\b(UA|ASO)\b/;
+// Studios in the "Mobile games" niche whose main games are on PC and console, so their marketing jobs
+// (VALORANT brand, NBA 2K, Fortnite influencers) aren't mobile marketing unless the title says mobile.
+const NOT_MOBILE_FIRST = new Set(["Riot Games", "Epic Games", "2K", "Take-Two Interactive", "Nexon", "NetEase Games", "Unity"]);
+const ANALYST = /\b(analyst|analytics)\b/i;
 
 // The launch roles (Sorted product plan, Dec 11). slug -> page at /jobs/<slug>.
 // `startTitle` prefills the first step of Get started. `about` says exactly which jobs the page lists.
@@ -38,9 +46,17 @@ export const ROLES = [
     title: "Mobile marketing and user acquisition jobs · Sorted job alerts",
     description: "Open mobile marketing, user acquisition and app growth jobs at app companies and mobile game studios, checked every morning by Sorted job alerts.",
     startTitle: "Mobile marketing manager",
-    about: "marketing, growth and user acquisition jobs at mobile game studios and app growth companies, plus any job with mobile or app marketing in the title",
-    match: (j, niche) => !isMarketing(j.title) ? false
-      : (MOBILE.test(j.title) || /\b(user acquisition|UA)\b/i.test(j.title)) ? 0 : niche === "Mobile games" ? 1 : niche === "App growth & marketing" ? 2 : false
+    about: "marketing jobs with mobile, app, user acquisition or ASO in the title, growth jobs at mobile game and app growth companies, and marketing jobs at mobile-first game studios",
+    // Product Lead rule (Dec 12): mobile, app, UA, user acquisition or ASO in the title; or growth in the title at a
+    // mobile game or app growth company; or a marketing job at a mobile-first studio (not an analyst job, unless the title says UA or mobile).
+    match: (j, niche) => {
+      if (!isMarketing(j.title)) return false;
+      if (MOBILE.test(j.title) || MOBILE_ACRONYMS.test(j.title)) return 0;
+      const mobileFirst = niche === "Mobile games" && !NOT_MOBILE_FIRST.has(j.company);
+      if (/\bgrowth\b/i.test(j.title) && (mobileFirst || niche === "App growth & marketing")) return 1;
+      if (mobileFirst && !ANALYST.test(j.title)) return 1;
+      return false;
+    }
   },
   {
     slug: "ai-product-manager", name: "AI product manager", h1: "AI product manager jobs",
@@ -272,3 +288,9 @@ export function sitemapWithRoles(xml, counts) {
   if (a >= 0 && b > a) return xml.slice(0, a) + block + xml.slice(b + end.length);
   return xml.replace("</urlset>", block + "</urlset>");
 }
+
+// Two builds of a page say the same thing when they differ only in the date they were built ("Updated 12 December 2026",
+// dateModified). The daily run keeps the old file then, so it commits only real changes (Product Lead review, Dec 12).
+const undated = html => String(html ?? "").replace(/Updated \d{1,2} [A-Z][a-z]+ \d{4}\./g, "Updated.").replace(/"dateModified": "[^"]*"/g, '"dateModified": ""');
+export const sameContent = (a, b) => undated(a) === undated(b);
+export const isNoindex = html => /<meta name="robots" content="noindex/.test(String(html ?? ""));

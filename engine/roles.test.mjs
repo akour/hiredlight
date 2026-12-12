@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ROLES, roleJobs, buildRolePage, buildHubPage, sitemapWithRoles, MAX_LISTED } from "./roles.mjs";
+import { ROLES, roleJobs, buildRolePage, buildHubPage, sitemapWithRoles, sameContent, isNoindex, MAX_LISTED } from "./roles.mjs";
 
 const role = slug => ROLES.find(r => r.slug === slug);
 const now = new Date("2026-12-12T05:00:00Z");
@@ -17,8 +17,32 @@ test("mobile marketing: marketing at mobile/app companies or with mobile in the 
   const industryOf = { Rovio: "Mobile games", Adjust: "App growth & marketing", Figma: "SaaS & tools" };
   const jobs = [job("Marketing Manager", "Rovio"), job("Growth Engineer", "Rovio"), job("Senior UA Manager", "Figma"),
     job("Mobile Marketing Lead", "Figma"), job("Brand Marketing Manager", "Figma"), job("Talent Acquisition Partner", "Adjust"),
-    job("User Acquisition Manager", "Adjust"), job("Software Engineer", "Adjust"), job("Product Marketing Manager, Agentic Apps", "Figma")];
-  assert.deepEqual(titles("mobile-marketing", jobs, industryOf).sort(), ["Marketing Manager", "Mobile Marketing Lead", "Senior UA Manager", "User Acquisition Manager"]);
+    job("User Acquisition Manager", "Adjust"), job("Software Engineer", "Adjust"), job("Product Marketing Manager, Agentic Apps", "Figma"),
+    job("App Marketing Manager", "Figma"), job("ASO Lead", "Figma")];
+  assert.deepEqual(titles("mobile-marketing", jobs, industryOf).sort(),
+    ["ASO Lead", "App Marketing Manager", "Marketing Manager", "Mobile Marketing Lead", "Senior UA Manager", "User Acquisition Manager"]);
+});
+
+test("mobile marketing (Product Lead rules): PC and console studios only with mobile in the title; growth only at mobile or app companies; no analysts without a mobile signal", () => {
+  const industryOf = { "Riot Games": "Mobile games", "Epic Games": "Mobile games", "2K": "Mobile games", "Tripledot Studios": "Mobile games",
+    Amplitude: "App growth & marketing", AppsFlyer: "App growth & marketing", Anthropic: "AI" };
+  const jobs = [job("Senior Brand Manager – VALORANT", "Riot Games"), job("Brand Manager - VALORANT Mobile", "Riot Games"),
+    job("Influencer Marketing Director", "Epic Games"), job("Manager, Global Brand Marketing", "2K"),
+    job("Growth Director", "Tripledot Studios"), job("Marketing Analyst", "Tripledot Studios"),
+    job("Principal Growth Analyst, UA & Ad Monetisation", "Tripledot Studios"), job("Brand Marketing Manager", "Tripledot Studios"),
+    job("Director, Corporate Marketing", "Amplitude"), job("Growth Marketing Manager", "AppsFlyer"), job("Growth Marketing Manager", "Anthropic")];
+  assert.deepEqual(titles("mobile-marketing", jobs, industryOf).sort(), ["Brand Manager - VALORANT Mobile", "Brand Marketing Manager",
+    "Growth Director", "Growth Marketing Manager", "Principal Growth Analyst, UA & Ad Monetisation"]);
+  assert.ok(!roleJobs(jobs, role("mobile-marketing"), industryOf).some(j => j.company === "Anthropic"));
+});
+
+test("art, animation and video roles stay off every marketing page", () => {
+  const industryOf = { "Tripledot Studios": "Mobile games", Anthropic: "AI" };
+  const jobs = [job("2D Marketing Artist", "Tripledot Studios"), job("Animator (Marketing)", "Tripledot Studios"),
+    job("Senior Marketing Video Artist - New Mobile Strategy", "Tripledot Studios"), job("Marketing Illustrator", "Anthropic"),
+    job("UA Manager", "Tripledot Studios"), job("AI Marketing Manager", "Anthropic")];
+  assert.deepEqual(titles("mobile-marketing", jobs, industryOf), ["UA Manager"]);
+  assert.deepEqual(titles("ai-marketing-growth", jobs, industryOf), ["AI Marketing Manager"]);
 });
 
 test("AI product manager: PM at an AI company or with AI in the title; not product marketing or design", () => {
@@ -96,9 +120,9 @@ test("marketing pages leave out hiring, finance, sales and product management jo
 
 test("closest fits come first: the role in the title before a related title at a niche company", () => {
   const industryOf = { Rovio: "Mobile games", Adjust: "App growth & marketing" };
-  const jobs = [job("Marketing Manager", "Adjust", { first_seen: "2026-12-12T00:00:00Z" }), job("Brand Manager", "Rovio", { first_seen: "2026-12-11T00:00:00Z" }),
+  const jobs = [job("Growth Marketing Manager", "Adjust", { first_seen: "2026-12-12T00:00:00Z" }), job("Brand Manager", "Rovio", { first_seen: "2026-12-11T00:00:00Z" }),
     job("User Acquisition Lead", "Adjust", { first_seen: "2026-12-01T00:00:00Z" })];
-  assert.deepEqual(titles("mobile-marketing", jobs, industryOf), ["User Acquisition Lead", "Brand Manager", "Marketing Manager"]);
+  assert.deepEqual(titles("mobile-marketing", jobs, industryOf), ["User Acquisition Lead", "Growth Marketing Manager", "Brand Manager"]);
 });
 
 test("the same job posted once per city is listed once", () => {
@@ -128,4 +152,15 @@ test("role names read naturally inside sentences, acronyms kept", () => {
   assert.match(mm, /Get mobile marketing job alerts/);
   assert.match(mm, /no open mobile marketing jobs/);
   assert.match(buildRolePage(role("ai-product-manager"), [], { now }), /Get AI product manager job alerts/);
+});
+
+test("a rebuild that only changes the date counts as no change; a new job counts as a change", () => {
+  const r = role("ai-product-manager"), jobs = [job("AI Product Manager")];
+  const today = buildRolePage(r, jobs, { now }), tomorrow = buildRolePage(r, jobs, { now: new Date("2026-12-13T05:00:00Z") });
+  assert.notEqual(today, tomorrow);
+  assert.ok(sameContent(today, tomorrow));
+  assert.ok(!sameContent(today, buildRolePage(r, [...jobs, job("Senior AI Product Manager")], { now })));
+  assert.ok(sameContent(buildHubPage({ aso: 1 }, { now }), buildHubPage({ aso: 1 }, { now: new Date("2026-12-14T05:00:00Z") })));
+  assert.ok(!sameContent(buildHubPage({ aso: 1 }, { now }), buildHubPage({ aso: 2 }, { now })));
+  assert.ok(isNoindex(buildRolePage(r, [], { now })) && !isNoindex(today) && !isNoindex(null));
 });
