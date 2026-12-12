@@ -96,8 +96,10 @@ export function remoteOpenTo(location, country) {
   return tokens.some(t => ours.includes(t));
 }
 
+// Days since Sorted first saw a job. Never below 0: a run fixes its clock when it starts, and jobs it saves
+// later in the same run get a slightly later first_seen, which once showed up as "posted -1 days ago".
 export function ageInDays(firstSeen, now = new Date()) {
-  return Math.floor((now - new Date(firstSeen)) / 86400000);
+  return Math.max(0, Math.floor((now - new Date(firstSeen)) / 86400000));
 }
 
 // Words that mark a title as marketing-family. They give acronyms their context and decide
