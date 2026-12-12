@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { scoreJob, parseSynonyms, entitlement, detectMode, dedupeKey } from "./matching.mjs";
+import { scoreJob, parseSynonyms, entitlement, detectMode, dedupeKey, titleFocus } from "./matching.mjs";
 
 const now = new Date("2026-12-04T12:00:00Z");
 const settings = { min_score: 55, freshness_days: 30, synonyms: "machine learning engineer = ml engineer, applied scientist\nai product manager = product manager" };
@@ -195,4 +195,43 @@ test("a job first seen later in the same run reads as posted today, never -1 day
   assert.ok(r);
   assert.match(r.why, /posted today/);
   assert.doesNotMatch(r.why, /-\d+ days?/);
+});
+
+// Flat-score fix (Dec 12): every job in the Dec 10 and Dec 11 emails scored 75%, because a broad pick gave
+// 70 for the title and 5 for freshness and nothing else moved. Titles below are real ones from Dec 12.
+test("a pick that is most of the title scores higher than one word in a long title", () => {
+  const s = { min_score: 60, freshness_days: 30 };
+  const picks = { titles: ["Marketing"] };
+  const at = t => scoreJob(job(t, { location: "Sydney, Australia", first_seen: "2026-12-04T12:00:00Z" }), picks, s, now).score;
+  const head = at("Head of Marketing, ANZ");
+  const pmm = at("Product Marketing Manager");
+  const long = at("Sr. Partner Marketing Manager, AWS & AI Partners");
+  assert.ok(head > pmm && pmm > long, `head ${head}, pmm ${pmm}, long ${long}`);
+  assert.ok(head - long >= 10, `spread ${head - long}`);
+  assert.ok(long >= 60, "a weak but real title match stays above the cutoff");
+});
+
+test("one day's broad-pick email no longer lands on a single score", () => {
+  const s = { min_score: 60, freshness_days: 30 };
+  const picks = { titles: ["Marketing", "ASO", "AI Marketing"] };
+  const titles = ["Head of Marketing, ANZ", "Head of Marketing - Japan", "Field Marketing Manager", "Sr. Field Marketing Manager, Lakebase",
+    "Principal Product Marketing Manager, Application Development", "Senior Marketing Campaigns Manager, Digital Natives & Startups (DNB) – EMEA"];
+  const scores = titles.map(t => scoreJob(job(t, { location: "London", first_seen: "2026-12-04T11:00:00Z" }), picks, s, now).score);
+  assert.ok(new Set(scores).size >= 4, `scores ${scores}`);
+  assert.ok(Math.max(...scores) - Math.min(...scores) >= 12, `scores ${scores}`);
+});
+
+test("freshness is graded: today beats yesterday beats this week", () => {
+  const s = { min_score: 60, freshness_days: 30 };
+  const at = first_seen => scoreJob(job("Marketing Manager", { first_seen }), { titles: ["marketing"] }, s, now);
+  const today = at("2026-12-04T08:00:00Z"), yday = at("2026-12-03T08:00:00Z"), week = at("2026-11-29T08:00:00Z"), old = at("2026-11-20T08:00:00Z");
+  assert.ok(today.score > yday.score && yday.score > week.score && week.score > old.score, [today, yday, week, old].map(r => r.score).join(","));
+  assert.match(week.why, /posted this week/);
+  assert.doesNotMatch(old.why, /posted/);
+});
+
+test("title focus ignores level words, small words and places", () => {
+  assert.equal(titleFocus("Head of Marketing, Korea", "marketing"), 1);
+  assert.equal(titleFocus("Senior Marketing Manager - UKI", "marketing"), 1);
+  assert.equal(titleFocus("Product Marketing Manager", "marketing"), 0.5);
 });
