@@ -1,9 +1,14 @@
 name: Sorted engine
 
 # Hourly: collects jobs once a day, matches everyone, and emails people at their chosen local hour.
+# GitHub runs scheduled workflows on a best-effort basis and drops many under load, most of all near the top of
+# the hour: from Dec 5 to 12 the old "5 * * * *" schedule ran 1 to 3 times a day instead of 24. Two start times
+# away from the busy minutes give each hour two chances. A second run in the same hour is harmless: jobs are
+# collected once a day, each person is emailed once a day, and the concurrency group below runs one at a time.
 on:
   schedule:
-    - cron: "5 * * * *"
+    - cron: "23 * * * *"
+    - cron: "53 * * * *"
   workflow_dispatch:
     inputs:
       force_refresh:
