@@ -2,20 +2,148 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="favicon.svg" type="image/svg+xml">
-<title>Sorted: new jobs you picked, every morning</title>
-<meta name="description" content="Pick exactly the jobs you want. Every morning Sorted checks employers' career sites and sends you only the new openings that match.">
+<title>Sorted job alerts: new jobs you picked, every morning</title>
+<meta name="description" content="Sorted job alerts: pick exactly the jobs you want. Every morning Sorted checks employers' career sites and sends you only the new openings that match.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Sorted">
-<meta property="og:title" content="Sorted: new jobs you picked, every morning">
+<meta property="og:site_name" content="Sorted job alerts">
+<meta property="og:title" content="Sorted job alerts: new jobs you picked, every morning">
 <meta property="og:description" content="Pick the jobs you want. Every morning Sorted checks employers' career sites and sends you only the new openings that match.">
 <meta property="og:url" content="https://sort3d.space/">
 <meta property="og:image" content="https://sort3d.space/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sorted job alerts: new jobs you picked, every morning">
+<meta name="twitter:description" content="Pick the jobs you want. Every morning Sorted checks employers' career sites and sends you only the new openings that match.">
 <link rel="canonical" href="https://sort3d.space/">
 <link rel="stylesheet" href="style.css?v=22"><script src="/theme.js?v=1"></script>
 <script>/* Sign-in links (invites, email confirmations, resets) that land here belong to the account page. */
 if (/access_token=|error_description=/.test(location.hash)) location.replace("app.html" + location.hash);</script>
+<script type="application/ld+json" id="ld">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "Organization",
+   "@id": "https://sort3d.space/#org",
+   "name": "Sorted job alerts",
+   "alternateName": [
+    "Sorted",
+    "Sort3d"
+   ],
+   "url": "https://sort3d.space/",
+   "logo": "https://sort3d.space/favicon.svg",
+   "email": "hired@sort3d.space"
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://sort3d.space/#website",
+   "name": "Sorted job alerts",
+   "alternateName": "Sorted",
+   "url": "https://sort3d.space/",
+   "inLanguage": "en",
+   "publisher": {
+    "@id": "https://sort3d.space/#org"
+   }
+  },
+  {
+   "@type": "WebApplication",
+   "@id": "https://sort3d.space/#app",
+   "name": "Sorted job alerts",
+   "alternateName": "Sorted",
+   "url": "https://sort3d.space/",
+   "applicationCategory": "BusinessApplication",
+   "operatingSystem": "Web browser",
+   "description": "Pick the jobs you want. Every morning Sorted checks employers' career sites and hiring systems (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday) and sends you only the new openings that match, each with a match score and the reason it fits.",
+   "image": "https://sort3d.space/og.png",
+   "publisher": {
+    "@id": "https://sort3d.space/#org"
+   },
+   "offers": [
+    {
+     "@type": "Offer",
+     "name": "Free",
+     "price": "0",
+     "priceCurrency": "USD",
+     "description": "Your top 3 matches every day, by email, on the website or both, with application tracking."
+    },
+    {
+     "@type": "Offer",
+     "name": "Full",
+     "price": "9",
+     "priceCurrency": "USD",
+     "description": "Every match, every day, with search, filters and sorting. Cancel anytime.",
+     "priceSpecification": {
+      "@type": "UnitPriceSpecification",
+      "price": "9",
+      "priceCurrency": "USD",
+      "billingDuration": "P1M",
+      "unitCode": "MON",
+      "referenceQuantity": {
+       "@type": "QuantitativeValue",
+       "value": 1,
+       "unitCode": "MON"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "@type": "FAQPage",
+   "@id": "https://sort3d.space/#faq",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Where do the jobs come from?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "From employers' own career pages and the hiring systems they use, such as Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Workday. We check them every morning, so every link is the real, current posting."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How is this different from job board alerts?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Job board alerts often repeat reposts and listings that closed weeks ago. Sorted only sends openings that are new on the employer's own site, ranks them against exactly what you picked, and tells you why each one matched."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which jobs and countries does it cover?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Any job title, anywhere, in English. Choose cities, countries or remote. The list of employers we check keeps growing."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is it really free?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Your top 3 matches a day are free. Every match is $9 a month."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I cancel anytime?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Cancel from your Account page whenever you like, and you keep access until the end of the period you paid for."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "What happens to my data?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "We use your picks only to find your matches, and we never sell your data. Read the privacy notice."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
 </head>
 <body>
 <div class="topbar"><header>
@@ -141,7 +269,7 @@ if (/access_token=|error_description=/.test(location.hash)) location.replace("ap
 
 <footer>
   <div class="fin">
-    <div><a class="logo" href="./"><i></i>Sorted</a><p>New jobs you picked, straight from employers' career sites, every morning.</p></div>
+    <div><a class="logo" href="./"><i></i>Sorted</a><p>Sorted job alerts: new jobs you picked, straight from employers' career sites, every morning.</p></div>
     <div><h4>Product</h4><ul><li><a href="#how">How it works</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li><li><a href="today.html">Picks of the day</a></li><li><a href="start.html">Get started</a></li></ul></div>
     <div><h4>Account</h4><ul><li><a href="app.html">Sign in</a></li><li><a href="start.html">Create an account</a></li><li><a href="account.html">Account settings</a></li></ul></div>
     <div><h4>Legal</h4><ul><li><a href="terms.html">Terms of service</a></li><li><a href="privacy.html">Privacy notice</a></li><li><a href="refunds.html">Refund policy</a></li></ul></div>
@@ -180,6 +308,18 @@ if (new URLSearchParams(location.search).get("deleted") === "1") { document.getE
   $("plans").innerHTML = plans.join("");
   $("plans").classList.toggle("single", plans.length === 1);
   if (!s.free_tier_enabled) { $("p-h").textContent = "One simple plan"; $("p-sub").textContent = `Every match, every day, for ${price} a month. Cancel anytime.`; }
+  // Keep the structured data in the head the same as what the page now shows (search engines read both).
+  try {
+    const ld = JSON.parse($("ld").textContent), g = ld["@graph"];
+    const app = g.find(x => x["@type"] === "WebApplication"), faq = g.find(x => x["@type"] === "FAQPage");
+    const full = app.offers.find(o => o.name === "Full"), free = app.offers.find(o => o.name === "Free");
+    full.price = full.priceSpecification.price = String(s.price_monthly_usd);
+    if (s.free_tier_enabled) free.description = `Your top ${s.free_tier_daily_matches} matches every day, by email, on the website or both, with application tracking.`;
+    else app.offers = [full];
+    const qa = faq.mainEntity.find(q => q.name === "Is it really free?");
+    if (qa) { qa.name = $("faqFreeQ").textContent; qa.acceptedAnswer.text = $("faqFree").textContent; }
+    $("ld").textContent = JSON.stringify(ld);
+  } catch (e) { /* structured data is optional; never break the page */ }
 })();
 </script>
 <script src="dot.js?v=14"></script>

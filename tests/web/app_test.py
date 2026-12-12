@@ -106,6 +106,17 @@ with sync_playwright() as pw:
     check("home: no free trial without a card", "no card needed" not in home_text, [l for l in h.inner_text("body").splitlines() if "card" in l.lower()])
     check("home: how matching works section", "every match says why it's there" in home_text, "section missing")
     check("home: sample email shows a reason line", 'matches "product designer" in the title' in home_text, "reason line missing")
+    ld = h.evaluate("JSON.parse(document.getElementById('ld').textContent)")
+    types = [x["@type"] for x in ld["@graph"]]
+    check("home: structured data types", types == ["Organization", "WebSite", "WebApplication", "FAQPage"], types)
+    app_ld = next(x for x in ld["@graph"] if x["@type"] == "WebApplication")
+    check("home: structured data offers follow settings (no free tier, $9)", [(o["name"], o["price"]) for o in app_ld["offers"]] == [("Full", "9")], app_ld["offers"])
+    faq_ld = next(x for x in ld["@graph"] if x["@type"] == "FAQPage")["mainEntity"]
+    shown = h.eval_on_selector_all(".faq details", "els => els.map(d => [d.querySelector('summary').textContent.trim(), d.querySelector('p').textContent.trim()])")
+    check("home: FAQ structured data matches the visible FAQ", [[q["name"], q["acceptedAnswer"]["text"]] for q in faq_ld] == shown, (faq_ld, shown))
+    check("home: title says Sorted job alerts", h.title().startswith("Sorted job alerts"), h.title())
+    h.goto(BASE + "/llms.txt"); h.wait_for_timeout(100)
+    check("llms.txt served", h.inner_text("body").startswith("# Sorted job alerts"), h.inner_text("body")[:60])
     h.goto(BASE + "/terms.html"); h.wait_for_timeout(200)
     check("terms.html: no trial wording", "trial" not in h.inner_text("body").lower())
     h.goto(BASE + "/refunds.html"); h.wait_for_timeout(200)
