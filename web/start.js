@@ -84,7 +84,7 @@ async function showPreview() {
   boxes.forEach(b => b.innerHTML = `<p class="muted">Checking today's open jobs…</p>`);
   let html;
   try {
-    const r = await previewMatches(p);
+    const r = await previewMatches({ ...p, country: guessCountry() });
     if (key !== previewKey) return;
     html = r.total ? `<p class="pv-n"><b>${r.total}</b> open job${r.total === 1 ? "" : "s"} match right now. For example:</p>
       <ul class="pv-list">${r.sample.map(j => `<li><b>${esc(j.title)}</b><span>${esc(j.company)}${j.location ? `, ${esc(j.location)}` : ""}</span></li>`).join("")}</ul>`

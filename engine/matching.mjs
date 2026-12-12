@@ -96,6 +96,47 @@ export function remoteOpenTo(location, country) {
   return tokens.some(t => ours.includes(t));
 }
 
+/** Does a remote job's location limit it to certain countries or regions ("Remote - US", "Remote, EMEA")? */
+export function remoteLimited(location) {
+  const loc = String(location ?? "");
+  if (WORLDWIDE.test(loc)) return false;
+  if (/\b(limited to|only)\b/i.test(loc) && loc.split(/[^A-Za-z]+/).some(w => US_STATE_CODES.has(w))) return true;
+  return Object.keys(REGION_TOKENS).some(key => REGION_TOKENS[key].test(loc));
+}
+
+// Hybrid and on-site jobs count when they are where the person lives (Ahmed, Dec 12). A job is in a country when
+// its location names the country, a common short name for it, or one of its bigger cities; US locations also
+// count when a part ends in a state code ("Austin, TX").
+const COUNTRY_ALIASES = {
+  US: ["usa", "us", "new york", "san francisco", "seattle", "los angeles", "boston", "austin", "chicago"],
+  GB: ["uk", "england", "scotland", "wales", "london", "manchester", "edinburgh", "bristol", "cambridge", "oxford"],
+  AE: ["uae", "dubai", "abu dhabi", "sharjah"],
+  SA: ["saudi", "ksa", "riyadh", "jeddah", "dammam", "khobar"],
+  JO: ["amman", "irbid", "aqaba"],
+  EG: ["cairo", "alexandria"], QA: ["doha"], BH: ["manama"], OM: ["muscat"], LB: ["beirut"],
+  TR: ["türkiye", "istanbul", "ankara"], DE: ["berlin", "munich", "hamburg", "frankfurt", "cologne"], FR: ["paris", "lyon"],
+  NL: ["amsterdam", "rotterdam"], ES: ["madrid", "barcelona"], IE: ["dublin"], PL: ["warsaw", "krakow"],
+  CA: ["toronto", "vancouver", "montreal"],
+  IN: ["bengaluru", "bangalore", "mumbai", "delhi", "hyderabad", "pune", "gurgaon", "gurugram", "noida", "chennai"],
+  AU: ["sydney", "melbourne"]
+};
+export const countryName = code => {
+  try { return new Intl.DisplayNames(["en"], { type: "region" }).of(String(code).toUpperCase()) || String(code); } catch { return String(code); }
+};
+
+/** Is this job's location in the given country (ISO code such as "JO")? */
+export function jobInCountry(location, country) {
+  if (!country || !location) return false;
+  const code = String(country).toUpperCase();
+  const name = countryName(code);
+  const names = [...(name && name !== code ? [name] : []), ...(COUNTRY_ALIASES[code] || [])];
+  if (names.some(n => hasTerm(location, n))) return true;
+  return code === "US" && String(location).split(/[;|]/).some(part => {
+    const m = /,\s*([A-Z]{2})\b/.exec(part);
+    return !!m && US_STATE_CODES.has(m[1]);
+  });
+}
+
 // Days since Sorted first saw a job. Never below 0: a run fixes its clock when it starts, and jobs it saves
 // later in the same run get a slightly later first_seen, which once showed up as "posted -1 days ago".
 export function ageInDays(firstSeen, now = new Date()) {
@@ -224,6 +265,13 @@ export function scoreJob(job, picks, settings, now = new Date()) {
   if (picks.remote_only && mode !== "remote") return null;
   // Fix 4: a remote job limited to other regions (say, US-only for someone in Jordan) is not a match.
   if (mode === "remote" && !remoteOpenTo(job.location, picks.country)) return null;
+  // Four kinds of job, none ranked above another (Ahmed, Dec 12): fully remote, remote for some countries (only when
+  // the person's country is one of them, above), hybrid, and on-site. Hybrid and on-site jobs count where the person
+  // lives: with no places chosen and a country set, a non-remote job elsewhere is not a match. A job with no
+  // location at all stays, since nothing says it's elsewhere.
+  const places = (picks.locations || []).filter(Boolean);
+  const home = mode !== "remote" && !!picks.country && jobInCountry(job.location, picks.country);
+  if (!picks.remote_only && !places.length && picks.country && mode !== "remote" && String(job.location ?? "").trim() && !home) return null;
   if (job.first_seen && ageInDays(job.first_seen, now) > Number(settings.freshness_days ?? 30)) return null;
 
   const synonyms = typeof settings.synonyms === "string" ? parseSynonyms(settings.synonyms) : (settings.synonyms || {});
@@ -264,7 +312,10 @@ export function scoreJob(job, picks, settings, now = new Date()) {
     if (place) { score += 10; why.push(`in ${place}`); }
     else if (picks.remote_only && mode === "remote") { score += 10; why.push("remote role"); }
     else { score -= 10; outside = true; why.push("outside your places"); }
-  } else if (mode === "remote") { score += 6; why.push("remote role"); }
+  } else if (mode === "remote") {
+    score += 6;
+    why.push(!remoteLimited(job.location) ? "fully remote" : picks.country ? `remote, open to ${countryName(picks.country)}` : "remote for some countries");
+  } else if (home) { score += 6; why.push(`${mode === "hybrid" ? "hybrid" : mode === "onsite" ? "on-site" : "based"} in ${countryName(picks.country)}`); }
 
   const mentioned = (picks.include_words || []).filter(w => hasTerm(`${title} ${job.content || ""}`, w));
   if (mentioned.length) { score += Math.min(15, 5 * mentioned.length); why.push(`mentions ${mentioned.join(", ")}`); }

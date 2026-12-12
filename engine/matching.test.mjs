@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { scoreJob, parseSynonyms, entitlement, detectMode, dedupeKey, titleFocus } from "./matching.mjs";
+import { scoreJob, parseSynonyms, entitlement, detectMode, dedupeKey, titleFocus, jobInCountry, remoteLimited } from "./matching.mjs";
 
 const now = new Date("2026-12-04T12:00:00Z");
 const settings = { min_score: 55, freshness_days: 30, synonyms: "machine learning engineer = ml engineer, applied scientist\nai product manager = product manager" };
@@ -164,7 +164,7 @@ test("region labels in brackets do not count as the pick", () => {
 test("reasons are one plain sentence a reader can follow", () => {
   const r = scoreJob({ title: "Startup Marketing", company: "Acme", location: "Remote", first_seen: "2026-12-08", content: "" },
     { titles: ["Marketing"], remote_only: true }, { min_score: 60, freshness_days: 30 }, dec8Now);
-  assert.equal(r.why, 'Matches "Marketing" in the title, remote role, posted today.');
+  assert.equal(r.why, 'Matches "Marketing" in the title, fully remote, posted today.');
   const synonym = scoreJob(job("Applied Scientist"), { titles: ["machine learning engineer"] }, settings, now);
   assert.equal(synonym.why, 'Matches "machine learning engineer" in the title, via "applied scientist", posted 3 days ago.');
 });
@@ -246,4 +246,49 @@ test("title focus ignores level words, small words and places", () => {
   assert.equal(titleFocus("Head of Marketing, Korea", "marketing"), 1);
   assert.equal(titleFocus("Senior Marketing Manager - UKI", "marketing"), 1);
   assert.equal(titleFocus("Product Marketing Manager", "marketing"), 0.5);
+});
+
+// Location (Ahmed, Dec 12): four kinds of job, none ranked above another. Fully remote; remote for some countries,
+// only when the person's country qualifies; hybrid and on-site, where the person lives.
+const where = (loc, mode) => job("Marketing Manager", { location: loc, mode, first_seen: "2026-12-04T08:00:00Z" });
+const jordan = { titles: ["marketing"], country: "JO" };
+const sLoc = { min_score: 60, freshness_days: 30 };
+
+test("with no places chosen, hybrid and on-site jobs elsewhere are not shown", () => {
+  // The Dec 11 test email: on-site roles in Seoul, Singapore, London and US cities for someone in Jordan.
+  for (const loc of ["Hybrid · Seoul, South Korea", "Singapore", "London, United Kingdom", "San Francisco, California", "New York City"])
+    assert.equal(scoreJob(where(loc, "onsite"), jordan, sLoc, now), null, loc);
+  assert.match(scoreJob(where("Amman, Jordan", "onsite"), jordan, sLoc, now).why, /on-site in Jordan/);
+  assert.match(scoreJob(where("Amman", "hybrid"), jordan, sLoc, now).why, /hybrid in Jordan/);
+  assert.ok(scoreJob(where("", "unknown"), jordan, sLoc, now), "no location stated: kept");
+});
+
+test("remote jobs are tagged fully remote or remote for some countries, and only shown when open to you", () => {
+  assert.match(scoreJob(where("Remote", "remote"), jordan, sLoc, now).why, /fully remote/);
+  assert.match(scoreJob(where("Remote - EMEA", "remote"), jordan, sLoc, now).why, /remote, open to Jordan/);
+  assert.equal(scoreJob(where("Remote - United States", "remote"), jordan, sLoc, now), null);
+});
+
+test("no kind of job is ranked above another", () => {
+  const scores = [where("Remote", "remote"), where("Remote - EMEA", "remote"), where("Amman, Jordan", "hybrid"), where("Amman, Jordan", "onsite")]
+    .map(j => scoreJob(j, jordan, sLoc, now).score);
+  assert.equal(new Set(scores).size, 1, `scores ${scores}`);
+});
+
+test("remote only, chosen places and no country keep working as before", () => {
+  assert.equal(scoreJob(where("Amman, Jordan", "onsite"), { ...jordan, remote_only: true }, sLoc, now), null, "remote only means remote");
+  assert.equal(scoreJob(where("Seoul", "onsite"), { ...jordan, locations: ["Dubai"] }, sLoc, now).outside, true, "places: still listed after the rest");
+  assert.ok(scoreJob(where("Seoul", "onsite"), { titles: ["marketing"] }, sLoc, now), "no country set: nothing filtered");
+});
+
+test("finding a job's country", () => {
+  assert.ok(jobInCountry("Amman, Jordan", "JO"));
+  assert.ok(jobInCountry("Dubai", "AE"));
+  assert.ok(jobInCountry("Austin, TX", "US"));
+  assert.ok(jobInCountry("New York City, New York; San Francisco, California; United States", "US"));
+  assert.equal(jobInCountry("London, United Kingdom", "US"), false);
+  assert.equal(jobInCountry("Sydney, Australia", "JO"), false);
+  assert.ok(remoteLimited("Remote - EMEA"));
+  assert.equal(remoteLimited("Fully Remote"), false);
+  assert.equal(remoteLimited("Remote - Worldwide"), false);
 });

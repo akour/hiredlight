@@ -43,6 +43,7 @@ let jobsCache: { at: number; jobs: any[]; settings: any } | null = null;
 async function preview(raw: any) {
   const clip = (v: unknown, n: number) => (Array.isArray(v) ? v : []).map(String).map(x => x.slice(0, 80)).filter(Boolean).slice(0, n);
   const picks = { titles: clip(raw?.titles, 10), locations: clip(raw?.locations, 10), remote_only: !!raw?.remote_only,
+    country: /^[A-Z]{2}$/.test(String(raw?.country ?? "")) ? String(raw.country) : null,
     seniority: ["entry", "mid", "senior", "lead", "director"].includes(raw?.seniority) ? raw.seniority : "", include_words: [], exclude_words: clip(raw?.exclude_words, 20) };
   if (!picks.titles.length) return { total: 0, sample: [] };
   const now = new Date();
