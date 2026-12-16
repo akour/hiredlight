@@ -22,8 +22,10 @@ export function buildEmail({ profile, pending, cap = 10, siteUrl, unsubUrl, firs
   const h = Number(sendHour ?? profile?.email_hour ?? 8);
   const hello = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 
-  const subject = first ? `Your first Sorted matches: ${n} ${jobs}` : `${n} new ${jobs} for you today`;
-  const lead = first ? `Your first ${n} matching ${jobs} are in.${more > 0 ? ` Here are the best ${top.length}.` : ""}`
+  // No new matches still gets a short email, so people know Sorted looked (Ahmed, Dec 16).
+  const subject = !n ? "No new jobs for you today" : first ? `Your first Sorted matches: ${n} ${jobs}` : `${n} new ${jobs} for you today`;
+  const lead = !n ? "No new jobs matched your picks today. Sorted will look again tomorrow."
+    : first ? `Your first ${n} matching ${jobs} are in.${more > 0 ? ` Here are the best ${top.length}.` : ""}`
     : `${n} new ${jobs} match your picks today.${more > 0 ? ` Here are the best ${top.length}.` : ""}`;
   const preheader = top[0] ? `${clip(top[0].jobs?.title, 60)} at ${top[0].jobs?.company}${n > 1 ? ` and ${n - 1} more` : ""}` : lead;
 

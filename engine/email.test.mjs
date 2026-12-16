@@ -48,3 +48,10 @@ test("no feedback links when none are given (older callers)", () => {
   assert.ok(!html.includes("Good match"));
   assert.ok(!text.includes("Not a match"));
 });
+
+test("no new matches still gets a short email that says so", () => {
+  const r = buildEmail({ ...args, pending: [] });
+  assert.equal(r.subject, "No new jobs for you today");
+  assert.ok(r.text.includes("No new jobs matched your picks today. Sorted will look again tomorrow."));
+  assert.ok(r.html.includes("Open Sorted") && r.html.includes("Change email time"), "still links to the site and the email time");
+});
