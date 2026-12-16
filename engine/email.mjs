@@ -46,7 +46,7 @@ export function buildEmail({ profile, pending, cap = 10, siteUrl, unsubUrl, firs
   };
   let list = "", splitDone = false;
   for (const m of top) {
-    if (m.outside && !splitDone && top.some(x => !x.outside)) { splitDone = true; list += `<tr><td style="padding:14px 0 4px;border-top:1px solid #e4e4e7;font:500 12px ${FONT};color:#71717a">Outside your places</td></tr>`; }
+    if (m.outside && !splitDone && top.some(x => !x.outside)) { splitDone = true; list += `<tr><td style="padding:14px 0 4px;border-top:1px solid #e4e4e7;font:500 12px ${FONT};color:#71717a">${(profile?.locations || []).length ? "Outside your places" : "Further from home"}</td></tr>`; }
     list += row(m);
   }
 
