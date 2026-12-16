@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { scoreJob, parseSynonyms, entitlement, detectMode, dedupeKey, titleFocus, jobInCountry, remoteLimited } from "./matching.mjs";
+import { scoreJob, parseSynonyms, entitlement, detectMode, dedupeKey, titleFocus, jobInCountry, remoteLimited, jobNearCountry, placeStated } from "./matching.mjs";
 
 const now = new Date("2026-12-04T12:00:00Z");
 const settings = { min_score: 55, freshness_days: 30, synonyms: "machine learning engineer = ml engineer, applied scientist\nai product manager = product manager" };
@@ -263,7 +263,7 @@ const where = (loc, mode) => job("Marketing Manager", { location: loc, mode, fir
 const jordan = { titles: ["marketing"], country: "JO" };
 const sLoc = { min_score: 60, freshness_days: 30 };
 
-test("with no places chosen, hybrid and on-site jobs elsewhere are not shown", () => {
+test("with no places chosen, hybrid and on-site jobs far away are not shown", () => {
   // The Dec 11 test email: on-site roles in Seoul, Singapore, London and US cities for someone in Jordan.
   for (const loc of ["Hybrid · Seoul, South Korea", "Singapore", "London, United Kingdom", "San Francisco, California", "New York City"])
     assert.equal(scoreJob(where(loc, "onsite"), jordan, sLoc, now), null, loc);
@@ -300,4 +300,24 @@ test("finding a job's country", () => {
   assert.ok(remoteLimited("Remote - EMEA"));
   assert.equal(remoteLimited("Fully Remote"), false);
   assert.equal(remoteLimited("Remote - Worldwide"), false);
+});
+
+// Looser location (Ahmed, Dec 16): nearby countries come back, listed after jobs at home; the rest of the world stays out.
+test("hybrid and on-site jobs in nearby countries are kept, after jobs at home", () => {
+  const dubai = scoreJob(where("Dubai, United Arab Emirates", "onsite"), jordan, sLoc, now);
+  assert.ok(dubai && dubai.outside, "Dubai kept for someone in Jordan, listed after");
+  assert.match(dubai.why, /on-site in United Arab Emirates, near you/);
+  assert.ok(scoreJob(where("Riyadh", "hybrid"), jordan, sLoc, now)?.outside, "Riyadh kept");
+  assert.equal(scoreJob(where("Amman, Jordan", "onsite"), jordan, sLoc, now).outside, false, "home is not outside");
+  assert.equal(scoreJob(where("Dubai", "onsite"), { ...jordan, remote_only: true }, sLoc, now), null, "remote only still means remote");
+  assert.equal(jobNearCountry("Berlin, Germany", "FR"), "DE", "Europe is near for someone in France");
+  assert.equal(jobNearCountry("Toronto", "US"), "CA");
+  assert.equal(jobNearCountry("London, United Kingdom", "JO"), null);
+});
+
+test("a location that says nothing counts as no location", () => {
+  assert.equal(placeStated("Location not stated"), false);
+  assert.equal(placeStated("Multiple locations"), false);
+  assert.equal(placeStated("Amman"), true);
+  assert.ok(scoreJob(where("Location not stated", "unknown"), jordan, sLoc, now), "kept, like an empty location");
 });

@@ -1,0 +1,25 @@
+# Before/after match counts on the real profiles whenever a pull request changes the matching rules.
+# Read-only; the log shows counts only. Not a required check.
+name: Match counts before and after
+on:
+  pull_request:
+    paths: ["engine/matching.mjs", "engine/compare.mjs"]
+  workflow_dispatch:
+jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Matching rules on main, for "before"
+        run: git show origin/main:engine/matching.mjs > engine/matching.before.mjs
+      - name: Compare
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          WHAT_IF_COUNTRY: JO
+        run: node engine/compare.mjs engine/matching.before.mjs | tee -a "$GITHUB_STEP_SUMMARY"

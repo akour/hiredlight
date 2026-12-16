@@ -124,6 +124,26 @@ export const countryName = code => {
   try { return new Intl.DisplayNames(["en"], { type: "region" }).of(String(code).toUpperCase()) || String(code); } catch { return String(code); }
 };
 
+// Locations that say nothing about where the job is ("Location not stated") count as no location.
+const NO_PLACE = /^\s*(location )?(not stated|not specified|unspecified|n\/?a|tbd|tba|multiple locations|various( locations)?)\s*$/i;
+export const placeStated = location => !!String(location ?? "").trim() && !NO_PLACE.test(String(location));
+
+// The near region for each country: the narrow region a person could move or commute within, used to keep
+// hybrid and on-site jobs close to home (Ahmed, Dec 16: looser than country-only, but no jobs across the world).
+const NEAR_TAGS = ["mena", "europe", "namer", "latam"];
+export function nearRegion(country) {
+  const tags = COUNTRY_REGIONS[String(country ?? "").toUpperCase()] || [];
+  const tag = NEAR_TAGS.find(t => tags.includes(t)) || tags[0];
+  if (!tag) return [];
+  return Object.keys(COUNTRY_REGIONS).filter(code => COUNTRY_REGIONS[code].includes(tag));
+}
+/** The country code (other than the person's own) in their near region that a job's location names, or null. */
+export function jobNearCountry(location, country) {
+  if (!country || !placeStated(location)) return null;
+  const own = String(country).toUpperCase();
+  return nearRegion(own).find(code => code !== own && jobInCountry(location, code)) || null;
+}
+
 /** Is this job's location in the given country (ISO code such as "JO")? */
 export function jobInCountry(location, country) {
   if (!country || !location) return false;
@@ -266,12 +286,14 @@ export function scoreJob(job, picks, settings, now = new Date()) {
   // Fix 4: a remote job limited to other regions (say, US-only for someone in Jordan) is not a match.
   if (mode === "remote" && !remoteOpenTo(job.location, picks.country)) return null;
   // Four kinds of job, none ranked above another (Ahmed, Dec 12): fully remote, remote for some countries (only when
-  // the person's country is one of them, above), hybrid, and on-site. Hybrid and on-site jobs count where the person
-  // lives: with no places chosen and a country set, a non-remote job elsewhere is not a match. A job with no
-  // location at all stays, since nothing says it's elsewhere.
+  // the person's country is one of them, above), hybrid, and on-site. Looser since Dec 16 (Ahmed): with no places
+  // chosen and a country set, hybrid and on-site jobs in the person's country come first, jobs in nearby countries
+  // (same region, say the Gulf for someone in Jordan) are kept but listed after them, and jobs further away are
+  // left out. A job whose location says nothing stays, since nothing says it's elsewhere.
   const places = (picks.locations || []).filter(Boolean);
   const home = mode !== "remote" && !!picks.country && jobInCountry(job.location, picks.country);
-  if (!picks.remote_only && !places.length && picks.country && mode !== "remote" && String(job.location ?? "").trim() && !home) return null;
+  const near = mode !== "remote" && !home && !places.length && !picks.remote_only ? jobNearCountry(job.location, picks.country) : null;
+  if (!picks.remote_only && !places.length && picks.country && mode !== "remote" && placeStated(job.location) && !home && !near) return null;
   if (job.first_seen && ageInDays(job.first_seen, now) > Number(settings.freshness_days ?? 30)) return null;
 
   const synonyms = typeof settings.synonyms === "string" ? parseSynonyms(settings.synonyms) : (settings.synonyms || {});
@@ -316,6 +338,7 @@ export function scoreJob(job, picks, settings, now = new Date()) {
     score += 6;
     why.push(!remoteLimited(job.location) ? "fully remote" : picks.country ? `remote, open to ${countryName(picks.country)}` : "remote for some countries");
   } else if (home) { score += 6; why.push(`${mode === "hybrid" ? "hybrid" : mode === "onsite" ? "on-site" : "based"} in ${countryName(picks.country)}`); }
+  else if (near) { outside = true; why.push(`${mode === "hybrid" ? "hybrid" : mode === "onsite" ? "on-site" : "based"} in ${countryName(near)}, near you`); }
 
   const mentioned = (picks.include_words || []).filter(w => hasTerm(`${title} ${job.content || ""}`, w));
   if (mentioned.length) { score += Math.min(15, 5 * mentioned.length); why.push(`mentions ${mentioned.join(", ")}`); }

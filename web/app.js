@@ -306,9 +306,11 @@ function drawFilters() {
 // 30 at a time: a "Show more" button adds the next 30, and any filter change starts again from the top.
 const PAGE = 30;
 let limit = PAGE;
+// With places chosen, "outside" means outside them; without, it means a nearby country (Dec 16).
+const outsideLabel = () => profile?.locations?.length ? "Outside your places" : "Further from home";
 function jobRow(r) {
   const j = r.jobs || {}, age = r.f.age;
-  const found = grouped ? (r.outside && filters.sort === "score" ? `<span class="tag soft">Outside your places</span>` : "")
+  const found = grouped ? (r.outside && filters.sort === "score" ? `<span class="tag soft">${outsideLabel()}</span>` : "")
     : age < 1 ? `<span class="tag">New today</span>` : age < 999 ? `<span>found ${Math.floor(age)}d ago</span>` : "";
   const mode = j.mode && j.mode !== "unknown" && !String(j.location || "").toLowerCase().includes(j.mode) ? ` (${esc(j.mode)})` : "";
   const band = r.score >= 85 ? "hi" : r.score >= 70 ? "mid" : "lo";
@@ -338,7 +340,7 @@ function drawList(keepLimit) {
   const split = !grouped && filters.sort === "score" && page.some(r => r.outside) && page.some(r => !r.outside);
   const sizes = grouped ? shown.reduce((m, r) => (m[ageGroup(r)] = (m[ageGroup(r)] || 0) + 1, m), {}) : {};
   const rowsHtml = page.map((r, k) => (grouped && (k === 0 || ageGroup(page[k - 1]) !== ageGroup(r)) ? groupHead(ageGroup(r), sizes[ageGroup(r)]) : "")
-    + (split && r.outside && !page[k - 1]?.outside ? `<div class="divider" role="separator">Outside your places</div>` : "") + jobRow(r)).join("");
+    + (split && r.outside && !page[k - 1]?.outside ? `<div class="divider" role="separator">${outsideLabel()}</div>` : "") + jobRow(r)).join("");
   if (tab === "tracked" && shown.length) { $("list").innerHTML = board(shown); $("more").innerHTML = ""; return; }
   $("list").innerHTML = shown.length ? `<div class="jobs">${rowsHtml}</div>`
     : filtered ? `<div class="jobs empty"><b>No matches with these filters</b>Remove a filter or <button type="button" class="link" data-clear>clear all filters</button> to see every match.</div>`
