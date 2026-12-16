@@ -1,7 +1,8 @@
 // Sorted daily engine. Runs hourly from GitHub Actions (free).
 //  1. Once a day: collect jobs from every active company source, mark vanished jobs closed.
 //  2. Every run: match open jobs to every person's picks (rule-based, no AI).
-//  3. Every run: email people whose chosen local hour is now, top N matches, rest on the website.
+//  3. Every run: email people whose chosen local hour has come and who have had no email today: top N matches,
+//     rest on the website, or a short "no new jobs today" email when nothing new matched.
 import { createHmac } from "node:crypto";
 import { discoverCompanyJobs } from "./sources.mjs";
 import { scoreJob, detectMode, entitlement, parseSynonyms, dedupeKey } from "./matching.mjs";
@@ -115,8 +116,15 @@ const localDay = (tz, d = now) => { try { return new Intl.DateTimeFormat("en-CA"
 const recent = await db(`matches?emailed_at=gte.${new Date(now.getTime() - 48 * 3600e3).toISOString()}&select=user_id,emailed_at`);
 const lastEmail = {};
 for (const r of recent) if (!lastEmail[r.user_id] || r.emailed_at > lastEmail[r.user_id]) lastEmail[r.user_id] = r.emailed_at;
-const sentToday = recent.filter(r => r.emailed_at >= `${today}T00:00:00`).map(r => r.user_id);
-const emailedTodayLocal = p => !!lastEmail[p.user_id] && localDay(p.timezone, new Date(lastEmail[p.user_id])) === localDay(p.timezone);
+// Every email is logged in email_log with the person's local date (Dec 16), so each person gets one a day, even
+// "no new jobs today". Until migration 016 has run the table is missing: then only job emails go, as before.
+let log = null;
+try { log = await db(`email_log?sent_at=gte.${new Date(now.getTime() - 48 * 3600e3).toISOString()}&select=user_id,day,sent_at`); }
+catch (e) { console.log("Email log not available yet, so no 'no new jobs' emails this run:", e.message); }
+const sentToday = recent.filter(r => r.emailed_at >= `${today}T00:00:00`).map(r => r.user_id)
+  .concat((log || []).filter(r => r.sent_at >= `${today}T00:00:00`).map(r => r.user_id));
+const emailedTodayLocal = p => (!!lastEmail[p.user_id] && localDay(p.timezone, new Date(lastEmail[p.user_id])) === localDay(p.timezone))
+  || (log || []).some(r => r.user_id === p.user_id && r.day === localDay(p.timezone));
 let budget = Number(settings.email_daily_limit ?? 95) - new Set(sentToday).size;
 let emailed = 0;
 const cap = Number(settings.email_job_cap ?? 10);
@@ -130,8 +138,15 @@ for (const p of profiles) {
   if (!fresh[p.user_id] || p.emails_paused || p.alert_channel === "web") continue;
   if (localHour(p.timezone) < Number(p.email_hour ?? 8) || emailedTodayLocal(p)) continue;
   const pending = await db(`matches?user_id=eq.${p.user_id}&emailed_at=is.null&select=job_url,score,why,outside,jobs(title,company,location)&order=outside.asc,score.desc`);
-  if (!pending.length) continue; // nothing new today: send nothing
-  if (!pending.some(m => String(m.why ?? "").trim())) continue; // nothing we can explain: send nothing (Fix 2)
+  const explained = pending.filter(m => String(m.why ?? "").trim()); // a match we can't explain is never shown (Fix 2)
+  if (!explained.length && !log) continue; // no email log yet: send nothing, so a "no new jobs" email can't repeat
+  // Claim today in the log before sending. If the row is already there, this person has had today's email.
+  const day = localDay(p.timezone);
+  if (log) {
+    const claimed = await db("email_log?on_conflict=user_id,day", { method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=representation" },
+      body: JSON.stringify({ user_id: p.user_id, day, kind: explained.length ? "jobs" : "none" }) });
+    if (!claimed?.length) continue;
+  }
   const unsub = `${SITE_URL.replace(/\/$/, "")}/unsubscribe.html?u=${p.user_id}&t=${sign(p.user_id)}`;
   const first = !(await db(`matches?user_id=eq.${p.user_id}&emailed_at=not.is.null&select=job_url&limit=1`)).length;
   // One-click thumbs on each match: the feedback function checks this signature before it saves the vote.
@@ -143,8 +158,12 @@ for (const p of profiles) {
     body: JSON.stringify({ from: EMAIL_FROM, to: [p.email], subject, html, text,
       headers: { "List-Unsubscribe": `<${process.env.SUPABASE_URL}/functions/v1/unsubscribe?u=${p.user_id}&t=${sign(p.user_id)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } })
   });
-  if (!res.ok) { console.warn(`Email failed for ${p.user_id}: ${res.status} ${await res.text()}`); continue; }
-  await db(`matches?user_id=eq.${p.user_id}&emailed_at=is.null`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ emailed_at: now.toISOString() }) });
+  if (!res.ok) {
+    console.warn(`Email failed for ${p.user_id}: ${res.status} ${await res.text()}`);
+    if (log) await db(`email_log?user_id=eq.${p.user_id}&day=eq.${day}`, { method: "DELETE", headers: { prefer: "return=minimal" } }); // try again next run
+    continue;
+  }
+  if (explained.length) await db(`matches?user_id=eq.${p.user_id}&emailed_at=is.null`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ emailed_at: now.toISOString() }) });
   budget -= 1; emailed += 1;
 }
 report.emails_sent = emailed;
